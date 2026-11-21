@@ -1,0 +1,29 @@
+MS-serial-32k MC size 32000 N 1 round 1: wall 12.4 s, read 31829 tok (2561/s total), wrote 300 tok (24.1/s total); per request: prompt 3412 tok/s, decode 97.4 tok/s [97.4-97.4], latency 12.4 s [12.4-12.4]
+MS-serial-32k MC size 32000 N 1 round 2: wall 8.2 s, read 10326 tok (1254/s total), wrote 300 tok (36.4/s total); per request: prompt 1881 tok/s, decode 109.9 tok/s [109.9-109.9], latency 8.2 s [8.2-8.2]
+MS-serial-32k MC size 32000 N 1 round 3: wall 6.1 s, read 10321 tok (1687/s total), wrote 74 tok (12.1/s total); per request: prompt 1879 tok/s, decode 121.5 tok/s [121.5-121.5], latency 6.1 s [6.1-6.1] codes 1/1
+MS-serial-32k MC size 32000 N 2 round 1: wall 25.6 s, read 63658 tok (2482/s total), wrote 600 tok (23.4/s total); per request: prompt 3176 tok/s, decode 108.4 tok/s [103.8-113.1], latency 19.3 s [13.0-25.6]
+MS-serial-32k MC size 32000 N 2 round 2: wall 16.7 s, read 20652 tok (1240/s total), wrote 600 tok (36.0/s total); per request: prompt 1838 tok/s, decode 112.2 tok/s [108.9-115.5], latency 12.5 s [8.3-16.7]
+MS-serial-32k MC size 32000 N 2 round 3: wall 12.3 s, read 20642 tok (1678/s total), wrote 138 tok (11.2/s total); per request: prompt 1861 tok/s, decode 120.7 tok/s [115.4-126.0], latency 9.2 s [6.1-12.3] codes 2/2
+MS-serial-32k MC size 32000 N 4 round 1: wall 52.1 s, read 127316 tok (2445/s total), wrote 1200 tok (23.0/s total); per request: prompt 3170 tok/s, decode 103.1 tok/s [98.8-105.5], latency 32.7 s [13.2-52.1]
+MS-serial-32k MC size 32000 N 4 round 2: wall 32.9 s, read 41304 tok (1257/s total), wrote 1200 tok (36.5/s total); per request: prompt 1860 tok/s, decode 115.0 tok/s [109.1-125.8], latency 20.9 s [8.6-32.9]
+MS-serial-32k MC size 32000 N 4 round 3: wall 25.7 s, read 41284 tok (1609/s total), wrote 435 tok (16.9/s total); per request: prompt 1871 tok/s, decode 135.4 tok/s [123.0-136.9], latency 16.0 s [6.1-25.7] codes 4/4
+MS-serial-32k MC size 32000 N 8 round 1: wall 104.6 s, read 254632 tok (2433/s total), wrote 2400 tok (22.9/s total); per request: prompt 3165 tok/s, decode 100.2 tok/s [95.9-108.0], latency 58.9 s [13.3-104.6]
+MS-serial-32k MC size 32000 N 8 round 2: wall 88.7 s, read 190128 tok (2143/s total), wrote 2400 tok (27.1/s total); per request: prompt 3154 tok/s, decode 113.0 tok/s [103.6-126.5], latency 44.0 s [8.8-88.7]
+MS-serial-32k MC size 32000 N 8 round 3: wall 77.3 s, read 211592 tok (2736/s total), wrote 665 tok (8.6/s total); per request: prompt 3185 tok/s, decode 127.5 tok/s [121.4-133.5], latency 39.7 s [11.4-77.3] codes 8/8
+MS-serial-32k GTT MiB: 17 vram 23894 | 59 vram 22831 |  expert cache 11046 slots expert cache 8803 slots 
+MS-serial-32k engine error-like lines: 43
+MP-par8-32k MC size 32000 N 1 round 1: wall 18.3 s, read 31829 tok (1738/s total), wrote 300 tok (16.4/s total); per request: prompt 2513 tok/s, decode 53.8 tok/s [53.8-53.8], latency 18.3 s [18.3-18.3]
+MP-par8-32k MC size 32000 N 1 round 2: wall 11.7 s, read 10326 tok (880/s total), wrote 300 tok (25.6/s total); per request: prompt 1600 tok/s, decode 57.4 tok/s [57.4-57.4], latency 11.7 s [11.7-11.7]
+MP-par8-32k MC size 32000 N 1 round 3: wall 7.8 s, read 10321 tok (1317/s total), wrote 96 tok (12.2/s total); per request: prompt 1596 tok/s, decode 71.1 tok/s [71.1-71.1], latency 7.8 s [7.8-7.8] codes 1/1
+MP-par8-32k MC size 32000 N 2 round 1: wall 30.5 s, read 63658 tok (2087/s total), wrote 600 tok (19.7/s total); per request: prompt 2599 tok/s, decode 36.4 tok/s [16.7-56.0], latency 30.5 s [30.5-30.5]
+MP-par8-32k MC size 32000 N 2 round 2: wall 19.3 s, read 20652 tok (1068/s total), wrote 600 tok (31.0/s total); per request: prompt 1560 tok/s, decode 39.8 tok/s [24.4-55.3], latency 19.3 s [19.3-19.3]
+MP-par8-32k MC size 32000 N 2 round 3: wall 16.6 s, read 20642 tok (1245/s total), wrote 187 tok (11.3/s total); per request: prompt 1582 tok/s, decode 30.8 tok/s [7.8-53.7], latency 15.8 s [14.9-16.6] codes 2/2
+MP-par8-32k MC size 32000 N 4 round 1: wall 57.4 s, read 127316 tok (2217/s total), wrote 1200 tok (20.9/s total); per request: prompt 2595 tok/s, decode 12.3 tok/s [6.7-43.2], latency 57.4 s [57.4-57.4]
+MP-par8-32k MC size 32000 N 4 round 2: wall 35.1 s, read 41304 tok (1175/s total), wrote 1200 tok (34.1/s total); per request: prompt 1584 tok/s, decode 17.4 tok/s [10.7-39.3], latency 35.1 s [35.1-35.1]
+MP-par8-32k MC size 32000 N 4 round 3: wall 29.5 s, read 41284 tok (1402/s total), wrote 292 tok (9.9/s total); per request: prompt 1574 tok/s, decode 6.6 tok/s [3.3-41.5], latency 29.4 s [29.4-29.5] codes 4/4
+MP-par8-32k MC size 32000 N 8 round 1: wall 111.9 s, read 254632 tok (2276/s total), wrote 2400 tok (21.5/s total); per request: prompt 2589 tok/s, decode 5.6 tok/s [3.0-29.4], latency 111.8 s [111.7-111.9]
+MP-par8-32k MC size 32000 N 8 round 2: wall 94.8 s, read 190128 tok (2005/s total), wrote 2400 tok (25.3/s total); per request: prompt 2580 tok/s, decode 5.6 tok/s [3.7-29.2], latency 94.7 s [94.6-94.8]
+MP-par8-32k MC size 32000 N 8 round 3: wall 89.7 s, read 190088 tok (2120/s total), wrote 696 tok (7.8/s total); per request: prompt 2580 tok/s, decode 1.8 tok/s [0.9-28.0], latency 87.3 s [87.0-89.7] codes 8/8
+MP-par8-32k GTT MiB: 17 vram 24058 | 75 vram 23000 |  expert cache 8942 slots expert cache 6877 slots 
+MP-par8-32k engine error-like lines: 13
+M1 DONE

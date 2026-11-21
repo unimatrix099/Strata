@@ -2102,6 +2102,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 };
                 auto idx_select = [&](cudaStream_t ns) {
                     if (sel_long_) {   // STRATA_SELECT_LONG: the long-context window graphs (the same ids)
+                        if (strata::kernels::qsa_block_select_long(st.idx_pooled, st.idx_dead, qidx_ + tb * IQ * ID, step_ + tb * kStepCount,
+                                                                   n, max_blocks_, cap_, s, scores_ + (size_t) tb * max_blocks_,
+                                                                   sel_ + (size_t) tb * cap_, ns, topk_scratch_))
+                            return;   // gfx11: the scorer and the pick fused
                         qsa_block_scores_long(st.idx_pooled, st.idx_dead, qidx_ + tb * IQ * ID, step_ + tb * kStepCount, n,
                                               max_blocks_, s, scores_ + (size_t) tb * max_blocks_, ns, -1);
                         qsa_block_topk_long(scores_ + (size_t) tb * max_blocks_, step_ + tb * kStepCount, n, max_blocks_,

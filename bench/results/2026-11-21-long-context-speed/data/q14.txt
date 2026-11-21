@@ -1,0 +1,89 @@
+== STRATA_SL_GRID=48
+ctx=8000 nq=1 short_ms=0.027270 long_ms=0.041387 fused_ms=0.027203
+ctx=131075 nq=1 short_ms=0.087514 long_ms=0.052299 fused_ms=0.037114
+ctx=240000 nq=1 short_ms=0.114488 long_ms=0.055895 fused_ms=0.044949
+ctx=8000 nq=2 short_ms=0.033502 long_ms=0.047715 fused_ms=0.029344
+ctx=131075 nq=2 short_ms=0.093988 long_ms=0.056930 fused_ms=0.041025
+ctx=240000 nq=2 short_ms=0.140121 long_ms=0.062873 fused_ms=0.048930
+ctx=8000 nq=4 short_ms=0.038396 long_ms=0.050207 fused_ms=0.034141
+ctx=131075 nq=4 short_ms=0.128737 long_ms=0.065921 fused_ms=0.050995
+ctx=240000 nq=4 short_ms=0.211616 long_ms=0.082835 fused_ms=0.065099
+cases=82 scores=7873471 bitwise_scores=true bitwise_ids=true 
+== STRATA_SL_GRID=32
+ctx=8000 nq=1 short_ms=0.026812 long_ms=0.041367 fused_ms=0.027345
+ctx=131075 nq=1 short_ms=0.087461 long_ms=0.052321 fused_ms=0.037293
+ctx=240000 nq=1 short_ms=0.113341 long_ms=0.053078 fused_ms=0.046233
+ctx=8000 nq=2 short_ms=0.031419 long_ms=0.045829 fused_ms=0.028911
+ctx=131075 nq=2 short_ms=0.092091 long_ms=0.053459 fused_ms=0.042243
+ctx=240000 nq=2 short_ms=0.140214 long_ms=0.063890 fused_ms=0.055283
+ctx=8000 nq=4 short_ms=0.038666 long_ms=0.050393 fused_ms=0.034400
+ctx=131075 nq=4 short_ms=0.128195 long_ms=0.065856 fused_ms=0.058215
+ctx=240000 nq=4 short_ms=0.212310 long_ms=0.082523 fused_ms=0.079773
+cases=82 scores=7873471 bitwise_scores=true bitwise_ids=true 
+== STRATA_SL_GRID=24
+ctx=8000 nq=1 short_ms=0.027324 long_ms=0.041303 fused_ms=0.027392
+ctx=131075 nq=1 short_ms=0.087330 long_ms=0.052426 fused_ms=0.038485
+ctx=240000 nq=1 short_ms=0.113617 long_ms=0.056144 fused_ms=0.047222
+ctx=8000 nq=2 short_ms=0.033365 long_ms=0.047729 fused_ms=0.030152
+ctx=131075 nq=2 short_ms=0.092796 long_ms=0.056953 fused_ms=0.048452
+ctx=240000 nq=2 short_ms=0.140731 long_ms=0.063197 fused_ms=0.061265
+ctx=8000 nq=4 short_ms=0.039013 long_ms=0.050378 fused_ms=0.034484
+ctx=131075 nq=4 short_ms=0.127110 long_ms=0.065827 fused_ms=0.066553
+ctx=240000 nq=4 short_ms=0.213847 long_ms=0.083379 fused_ms=0.093562
+cases=82 scores=7873471 bitwise_scores=true bitwise_ids=true 
+== STRATA_SL_GRID=16
+ctx=8000 nq=1 short_ms=0.027355 long_ms=0.041277 fused_ms=0.027533
+ctx=131075 nq=1 short_ms=0.085249 long_ms=0.052348 fused_ms=0.042856
+ctx=240000 nq=1 short_ms=0.115711 long_ms=0.056250 fused_ms=0.054183
+ctx=8000 nq=2 short_ms=0.032324 long_ms=0.046331 fused_ms=0.029842
+ctx=131075 nq=2 short_ms=0.092690 long_ms=0.056954 fused_ms=0.056525
+ctx=240000 nq=2 short_ms=0.141942 long_ms=0.063108 fused_ms=0.077034
+ctx=8000 nq=4 short_ms=0.037936 long_ms=0.049991 fused_ms=0.034883
+ctx=131075 nq=4 short_ms=0.127267 long_ms=0.066104 fused_ms=0.082378
+ctx=240000 nq=4 short_ms=0.214007 long_ms=0.083062 fused_ms=0.127162
+cases=82 scores=7873471 bitwise_scores=true bitwise_ids=true 
+== STRATA_SL_GRID=48 STRATA_SP_CH=1024
+ctx=8000 nq=1 short_ms=0.027432 long_ms=0.036416 fused_ms=0.023865
+ctx=131075 nq=1 short_ms=0.085357 long_ms=0.048564 fused_ms=0.033900
+ctx=240000 nq=1 short_ms=0.113714 long_ms=0.052552 fused_ms=0.042468
+ctx=8000 nq=2 short_ms=0.033427 long_ms=0.042814 fused_ms=0.026336
+ctx=131075 nq=2 short_ms=0.093962 long_ms=0.052844 fused_ms=0.038115
+ctx=240000 nq=2 short_ms=0.142604 long_ms=0.060416 fused_ms=0.047219
+ctx=8000 nq=4 short_ms=0.040004 long_ms=0.046496 fused_ms=0.031734
+ctx=131075 nq=4 short_ms=0.129241 long_ms=0.063682 fused_ms=0.050824
+ctx=240000 nq=4 short_ms=0.213339 long_ms=0.080833 fused_ms=0.064865
+cases=82 scores=7873471 bitwise_scores=true bitwise_ids=true 
+== STRATA_SL_GRID=48 STRATA_SP_CH=512
+ctx=8000 nq=1 short_ms=0.027244 long_ms=0.034140 fused_ms=0.022075
+ctx=131075 nq=1 short_ms=0.088940 long_ms=0.047271 fused_ms=0.033088
+ctx=240000 nq=1 short_ms=0.113041 long_ms=0.049483 fused_ms=0.043078
+ctx=8000 nq=2 short_ms=0.034241 long_ms=0.040306 fused_ms=0.025298
+ctx=131075 nq=2 short_ms=0.091644 long_ms=0.049206 fused_ms=0.035690
+ctx=240000 nq=2 short_ms=0.140930 long_ms=0.060999 fused_ms=0.048419
+ctx=8000 nq=4 short_ms=0.038665 long_ms=0.048222 fused_ms=0.034387
+ctx=131075 nq=4 short_ms=0.126649 long_ms=0.068305 fused_ms=0.054794
+ctx=240000 nq=4 short_ms=0.212043 long_ms=0.090104 fused_ms=0.072579
+cases=82 scores=7873471 bitwise_scores=true bitwise_ids=true 
+== STRATA_SL_GRID=48 STRATA_SL_QG=1
+ctx=8000 nq=1 short_ms=0.026677 long_ms=0.041251 fused_ms=0.026899
+ctx=131075 nq=1 short_ms=0.085922 long_ms=0.052388 fused_ms=0.040335
+ctx=240000 nq=1 short_ms=0.116000 long_ms=0.055894 fused_ms=0.046835
+ctx=8000 nq=2 short_ms=0.032594 long_ms=0.047351 fused_ms=0.028297
+ctx=131075 nq=2 short_ms=0.092831 long_ms=0.056993 fused_ms=0.047210
+ctx=240000 nq=2 short_ms=0.141461 long_ms=0.063465 fused_ms=0.053779
+ctx=8000 nq=4 short_ms=0.038584 long_ms=0.050469 fused_ms=0.031310
+ctx=131075 nq=4 short_ms=0.128784 long_ms=0.065962 fused_ms=0.061329
+ctx=240000 nq=4 short_ms=0.213157 long_ms=0.082713 fused_ms=0.073266
+cases=82 scores=7873471 bitwise_scores=true bitwise_ids=true 
+== STRATA_SL_GRID=48 STRATA_SP_CH=4096
+ctx=8000 nq=1 short_ms=0.027268 long_ms=0.045941 fused_ms=0.031853
+ctx=131075 nq=1 short_ms=0.083813 long_ms=0.060912 fused_ms=0.043966
+ctx=240000 nq=1 short_ms=0.113238 long_ms=0.066329 fused_ms=0.051476
+ctx=8000 nq=2 short_ms=0.032019 long_ms=0.051182 fused_ms=0.033986
+ctx=131075 nq=2 short_ms=0.091862 long_ms=0.065445 fused_ms=0.048260
+ctx=240000 nq=2 short_ms=0.140823 long_ms=0.072479 fused_ms=0.053654
+ctx=8000 nq=4 short_ms=0.038539 long_ms=0.054693 fused_ms=0.038733
+ctx=131075 nq=4 short_ms=0.128691 long_ms=0.074572 fused_ms=0.058104
+ctx=240000 nq=4 short_ms=0.213357 long_ms=0.092493 fused_ms=0.070575
+cases=82 scores=7873471 bitwise_scores=true bitwise_ids=true 
+Q14 DONE

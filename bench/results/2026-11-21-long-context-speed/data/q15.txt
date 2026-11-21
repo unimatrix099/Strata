@@ -1,0 +1,33 @@
+V2-grid48 CTX 128000 prompt_n 126994 prompt 4145 tok/s decode median 91.4 ms/window mean 21.66 [21.17, 21.63, 22.17]
+V2-grid48 CTX 240000 prompt_n 238068 prompt 4103 tok/s decode median 82.5 ms/window mean 22.01 [22.54, 21.33, 22.17]
+V2-grid48 stage0 0.39 0.26 0.38	V2-grid48 stage1 0.43 0.24 0.43
+V2-grid48 stage0 0.40 0.22 0.40	V2-grid48 stage1 0.45 0.17 0.46
+V2-grid48 stage0 0.39 0.20 0.38	V2-grid48 stage1 0.43 0.18 0.43
+V2-grid48 stage0 0.49 0.25 0.37	V2-grid48 stage1 0.56 0.23 0.42
+V2-grid48 stage0 0.50 0.21 0.39	V2-grid48 stage1 0.55 0.17 0.44
+V2-grid48 stage0 0.50 0.22 0.38	V2-grid48 stage1 0.55 0.18 0.44
+V2-grid64 CTX 128000 prompt_n 126994 prompt 4138 tok/s decode median 87.9 ms/window mean 21.87 [21.61, 21.58, 22.41]
+V2-grid64 CTX 240000 prompt_n 238068 prompt 4054 tok/s decode median 82.2 ms/window mean 22.33 [22.54, 21.5, 22.94]
+V2-grid64 stage0 0.40 0.26 0.38	V2-grid64 stage1 0.44 0.24 0.43
+V2-grid64 stage0 0.40 0.20 0.38	V2-grid64 stage1 0.44 0.16 0.44
+V2-grid64 stage0 0.39 0.19 0.37	V2-grid64 stage1 0.43 0.17 0.43
+V2-grid64 stage0 0.49 0.25 0.37	V2-grid64 stage1 0.54 0.23 0.42
+V2-grid64 stage0 0.50 0.21 0.38	V2-grid64 stage1 0.55 0.17 0.43
+V2-grid64 stage0 0.50 0.23 0.39	V2-grid64 stage1 0.56 0.19 0.44
+V2-grid48-ch1024 CTX 128000 prompt_n 126994 prompt 4049 tok/s decode median 85.3 ms/window mean 21.64 [20.94, 21.83, 22.16]
+V2-grid48-ch1024 CTX 240000 prompt_n 238068 prompt 4051 tok/s decode median 79.7 ms/window mean 22.14 [22.42, 20.41, 23.58]
+V2-grid48-ch1024 stage0 0.37 0.24 0.37	V2-grid48-ch1024 stage1 0.40 0.21 0.42
+V2-grid48-ch1024 stage0 0.38 0.21 0.39	V2-grid48-ch1024 stage1 0.42 0.16 0.45
+V2-grid48-ch1024 stage0 0.37 0.20 0.37	V2-grid48-ch1024 stage1 0.41 0.17 0.42
+V2-grid48-ch1024 stage0 0.48 0.26 0.37	V2-grid48-ch1024 stage1 0.53 0.23 0.43
+V2-grid48-ch1024 stage0 0.47 0.19 0.36	V2-grid48-ch1024 stage1 0.51 0.15 0.42
+V2-grid48-ch1024 stage0 0.49 0.23 0.38	V2-grid48-ch1024 stage1 0.54 0.19 0.44
+V2-at0-grid48-ch1024 CTX 8000 prompt_n 7995 prompt 1831 tok/s decode median 88.0 ms/window mean 20.27 [20.92, 19.58, 20.3]
+V2-at0-grid48-ch1024 CTX 32000 prompt_n 31803 prompt 3162 tok/s decode median 83.1 ms/window mean 20.70 [21.03, 20.31, 20.76]
+V2-at0-grid48-ch1024 stage0 0.23 0.12 0.36	V2-at0-grid48-ch1024 stage1 0.26 0.14 0.40
+V2-at0-grid48-ch1024 stage0 0.24 0.13 0.36	V2-at0-grid48-ch1024 stage1 0.26 0.15 0.41
+V2-at0-grid48-ch1024 stage0 0.24 0.12 0.37	V2-at0-grid48-ch1024 stage1 0.26 0.15 0.42
+V2-at0-grid48-ch1024 stage0 0.25 0.17 0.36	V2-at0-grid48-ch1024 stage1 0.28 0.18 0.40
+V2-at0-grid48-ch1024 stage0 0.26 0.11 0.38	V2-at0-grid48-ch1024 stage1 0.29 0.13 0.43
+V2-at0-grid48-ch1024 stage0 0.26 0.10 0.37	V2-at0-grid48-ch1024 stage1 0.27 0.13 0.42
+Q15 DONE

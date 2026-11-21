@@ -107,21 +107,104 @@ check; the kernel-level bit comparisons are.
 | the split pick outside the long graphs with its own allocation | the capture of a window graph fails (an allocation inside the capture) |
 | `--max-context 131072` | scores + pick 0.15 / 0.17 ms at 8K (register pick) and 0.55 / 0.60 at 120K: small |
 
+## Second round, the same day: the rest of the decode slowdown, and several long conversations at once
+
+In production after this round: `engine/strata-prod-1121c` and one more switch, `STRATA_SELECT_LONG_AT=32768`. Rollback:
+`exe` back to `engine/strata-prod-1121b` and drop that key (config before: `strata-swift-iq3_s-tuned.json.before-ar1121-2`
+in the archive folder).
+
+### The 0.8 ms a window that 240K still paid over 8K
+
+It is all in "scores + pick" (`STRATA_VERIFY_PROFILE=1`, ms per window, card 1 / card 2):
+
+| scores + pick | 8K | 128K | 240K |
+|---|---|---|---|
+| `prod-1121b` (the long select of the first round) | 0.19 / 0.21 | 0.45 / 0.49 | 0.57 / 0.62 |
+| the scorer and the pick fused into four launches | the same | 0.42 / 0.47 | 0.58 / 0.64 |
+| fused, at most 96 scorer CTAs | | | 0.55 / 0.61 |
+| fused, at most 48 scorer CTAs | | 0.39 / 0.43 | 0.50 / 0.55 |
+| **fused, 48 scorer CTAs, pick chunks of 1,024 blocks (`prod-1121c`)** | the same | **0.37 / 0.41** | **0.48 / 0.53** |
+
+- The guess the first round ended on was wrong: the launches are not the cost. Eight launches down to four gained 0.03 ms
+  a card at 128K and nothing at 240K (the two-digit tables' atomic adds ate it).
+- The grid was: the scorer ran one thread block per 256 key blocks, 256 of them at a 262K capacity. With at most 48, a
+  thread walking several key blocks, a 240K call of 4 queries takes 65 us instead of 78 in isolation (96: 71, 32: 80,
+  24: 94, 16: 127). The pick's chunks go the other way: 1,024 blocks a thread block is as fast as 2,048 or faster,
+  4,096 and 8,192 are slower (8,192 by a third), 512 slower at 4 queries.
+- What stays is mostly the read: at 240K each of the twelve layers reads 30.7 MB of pooled keys for every window,
+  368 MB a window, about 0.4 ms at the card's ~960 GB/s; an exact select reads them all. After this round 240K pays
+  0.61 ms over 8K in scores + pick (was 0.79), plus 0.13 ms in the K/V resolve.
+- Whole-window times cannot show a change this size: three fresh starts each, 240K 18.00 / 18.08 / 18.42 ms (new) against
+  18.29 / 18.73 / 18.45 (old), 128K 17.59 / 17.65 / 17.88 against 17.65 / 17.77 / 17.45. The profile is the measurement;
+  the gain is about 0.17 ms a window, 1%.
+- Where the fused select starts to pay (the same engine, fused at every depth against the short select): 16K 0.24 / 0.27
+  against 0.22 / 0.24, 32K 0.25 / 0.28 against 0.26 / 0.28, 48K 0.28 / 0.30 against 0.30 / 0.33, 64K 0.32 / 0.35 against
+  0.35 / 0.38. Hence `STRATA_SELECT_LONG_AT=32768` (the engine's default is 65,536).
+
+Code (`engine/src/kernels/cuda/qsa_select.cu`, HIP only): `qsa_block_select_long` = `select_long_score_kernel` (the first
+round's scorer; each score is also counted into a 256-bin table of the first radix digit and a 65,536-bin table of the
+first two), `select_long_hist_kernel` (digits 0-1 from the tables, then the tables of digits 2-3), `select_long_count_kernel`
+(the threshold, each chunk's counts) and upstream's emit kernel. The digits and the rule are the pick's own, so the
+threshold and the ids are the same. `STRATA_SELECT_FUSE=0` keeps the two calls, `STRATA_SL_GRID` and `STRATA_SP_CH` set
+the grid cap and the chunk. Checks: `qsa_scores_gfx1100_parity --dec` 82 cases bitwise with `STRATA_PARITY_FUSE=1` (every
+case calls the fused select three times on one scratch) and 82 without, `--full` 35 cases, at each grid and chunk tried;
+needles 9/9 at 30K / 128K / 236K and 6/6 short answers; smoke 7/7, 0 engine error lines; short decode 113.8 against
+114.1 tok/s (median of 8 prompts), prompts 4K / 16K / 32K 1,457 / 2,707 / 3,313 against 1,455 / 2,710 / 3,308.
+
+Dropped: pick chunks of 4,096 and 8,192 (0.69 / 0.78 ms at 240K), the queries read from global memory instead of shared
+memory (no change in the engine), the fused select at every depth (0.24 / 0.26 at 8K against 0.19 / 0.21).
+
+### Several long conversations at once
+
+`scripts/mconv.py`: N conversations, each with its own first message of 128K or 240K tokens and a secret code in the
+middle of it; three rounds, every conversation sending its turn at the same moment (a 300-token story, 300 tokens of
+code, then the question for its code). The engine runs one request at a time; the others wait.
+
+| at once | 128K: first turns | 128K: a round of follow-ups | 240K: first turns | 240K: a round of follow-ups |
+|---|---|---|---|---|
+| 1 | 34 s | 3.6 s | 61 s | 4.3 s |
+| 2 | 70 s | 8.4 s | 125 s | 10.1 s |
+| 4 | 140 s | 15.7 s | 250 s | 19.9 s |
+| 8 | 283 s | 30.4 s | 496 s | 39.4 s |
+
+(8 at 128K and all of 240K with `--conversation-cache-mib 40960 --conversation-cache-slots 8`; the rest is the same with
+production's 16,384 / 4.)
+
+- It adds up and nothing more: reading stays at 3,600-3,750 tok/s in total at 128K and 3,800-3,900 at 240K for any N; a
+  follow-up costs 3.6-4.3 s alone and 3.8-5.0 s when the engine has to change conversation (the switch is 0.2-0.3 s to
+  park and as much to restore). Every conversation gave its own code back in every run.
+- This holds while the conversation cache holds every conversation. One takes 2.9 GB of RAM at 128K and 4.8 GB at 240K
+  (8 at 240K: 36 GB). Production's 16 GB in 4 slots holds 4 at 128K and 2-3 at 240K; past that a conversation that was
+  dropped reads its whole first message again: 8 at 128K, a round of follow-ups 151 s instead of 30; 4 at 240K 127 s
+  instead of 20; 8 at 240K 376 s instead of 39.
+- The engine's batch slots (`"parallel": 4` or 8) are slower at this length: one request alone 52-54 tok/s instead of
+  96-100 (the two-window pipeline is off with slots, and the slots take 4 GB of the expert cache), four follow-ups at
+  128K in 20.4 s instead of 15.7 (59 against 77 tok/s in total), prompts are read one at a time either way.
+- Not in production: the larger cache. It is a RAM decision (up to 40 GB beside the engine's ~63 GB on a 125 GB machine).
+  For more than four 128K or two 240K conversations in turn, `--conversation-cache-mib 40960 --conversation-cache-slots 8`.
+
+A follow-up's time to its first token grows with the depth: ~40 new tokens take 0.5 s at 32K, 0.9 s at 128K, 1.7-1.9 s at
+240K, and a later follow-up in the same conversation 0.3-1.4 s. It is not the K/V staging (`--kv-resident 0`: 1.9 s) and
+not the prefetch (off: 1.8 s). Not located.
+
 ## What is left
 
-- Decode at 240K still pays about 0.8 ms per window over 8K: seven launches per pick and one per scorer in each of
-  twelve layers, and the K/V resolve (+0.1 ms). A scorer and pick fused into fewer launches is the next step there.
+- Decode at 240K pays about 0.75 ms a window over 8K: 0.61 in scores + pick, most of it the read of the pooled keys
+  (30.7 MB a layer), and 0.13 in the K/V resolve. Less would need smaller pooled keys (another result) or a first pass on
+  a compact copy with an exact bound, as upstream's `STRATA_SELECT_TWO_PASS` does for prompts on CUDA.
+- The first follow-up after a long prompt: 1.7-1.9 s to the first token at 240K (above), cause not located.
 - Prompt reading at depth: selection is still 380 ms of the deepest chunk (86 at the start), and the K/V staging
   moved into "wait copy" rather than away. Keeping the staged prefix between chunks (uploading only the new chunk's
   cells) would remove it; it needs staging-pool space for the whole context on each card.
-- Not measured: several long conversations at once, and sampled requests at depth.
+- Not measured: sampled requests at depth.
 
 ## Files
 
 - `scripts/`: `exp.sh LABEL EXE "ENV=.." "args" reps sizes` (fresh server on 8091 with the production config plus
   changes), `ctx.py` (per size one cold prompt, then two more answers on the cached prefix; prompt tok/s, decode tok/s,
   ms per window), `summ.py` (prompt phases at depth), `prof.py` (decode profile lines), `validate.py` (needles to 236K),
-  the queue scripts `q1.sh` .. `q11.sh`.
-- `data/`: the queues' outputs (`q*.txt`), `results.tsv`, and the engine's timing lines of four runs.
+  the queue scripts `q1.sh` .. `q18.sh`; second round: `mconv.py` (N conversations at once), `mexp.sh` (as `exp.sh`, with
+  config keys such as `parallel=4`), `m1.sh`, `m2.sh`.
+- `data/`: the queues' outputs (`q*.txt`, `m*.txt`), `results.tsv`, and the engine's timing lines of four runs.
 - Production measured afterwards with the 21 Nov script (`../2026-11-21-hotrod-comparison/scripts/longdec.py 8080`):
   127K prompt 4,106 tok/s (31 s), 242K prompt 4,117 tok/s (59 s); before: 3,814 (33 s) and 3,465 (70 s).

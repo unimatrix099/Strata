@@ -39,6 +39,7 @@ struct Buffer {
 };
 struct Case { int64_t context, queries, capacity; int mode; int bound; bool timing; };
 int cases_done = 0, engaged = 0;
+bool g_fuse = false;  // --dec with STRATA_PARITY_FUSE=1: the candidate is qsa_block_select_long (scores and ids in one call)
 bool g_long = false;   // --dec: the candidate is the long-context decode select (qsa_block_scores_long / qsa_block_topk_long)
 uint64_t scores_checked = 0, ids_checked = 0;
 
@@ -91,7 +92,13 @@ void check(Case c) {
                                      nq, nb, s, a.as<float>(), nullptr, bound);
     };
     Buffer scratch((size_t) std::max<int64_t>(k::qsa_topk_multi_scratch_ints(nq), 1) * 4);
+    ck(cudaMemset(scratch.p, 0, scratch.bytes));
+    auto fused = [&] {
+        require(k::qsa_block_select_long(p.as<float>(), d.as<float>(), query.as<float>(), step.as<int32_t>(), nq, nb, cap, s,
+                                         b.as<float>(), ib.as<int32_t>(), nullptr, scratch.as<int32_t>()), "the fused select did not run");
+    };
     auto candidate = [&] {
+        if (g_fuse) { fused(); return; }
         if (g_long) k::qsa_block_scores_long(p.as<float>(), d.as<float>(), query.as<float>(), step.as<int32_t>(),
                                              nq, nb, s, b.as<float>(), nullptr, bound);
         else k::qsa_block_scores(p.as<float>(), d.as<float>(), query.as<float>(), step.as<int32_t>(),
@@ -124,7 +131,8 @@ void check(Case c) {
     // STRATA_TOPK_REF=1: the reference's ids come from the original radix kernel (checks the pick kernel as well as the scorer)
     if (std::getenv("STRATA_TOPK_REF")) k::qsa_block_topk_ref(a.as<float>(), step.as<int32_t>(), nq, nb, cap, s, ia.as<int32_t>(), nullptr);
     else k::qsa_block_topk(a.as<float>(), step.as<int32_t>(), nq, nb, cap, s, ia.as<int32_t>(), nullptr, bound);
-    if (g_long) k::qsa_block_topk_long(b.as<float>(), step.as<int32_t>(), nq, nb, cap, s, ib.as<int32_t>(), nullptr, bound, scratch.as<int32_t>());
+    if (g_fuse) { fused(); ck(cudaMemset(ib.p, 0xff, ib.bytes)); fused(); }   // a third call on the same scratch: its tables were left clean
+    else if (g_long) k::qsa_block_topk_long(b.as<float>(), step.as<int32_t>(), nq, nb, cap, s, ib.as<int32_t>(), nullptr, bound, scratch.as<int32_t>());
     else k::qsa_block_topk(b.as<float>(), step.as<int32_t>(), nq, nb, cap, s, ib.as<int32_t>(), nullptr, bound);
     ck(cudaDeviceSynchronize());
     std::vector<int32_t> iav(nq*cap), ibv(nq*cap);
@@ -174,6 +182,27 @@ void check(Case c) {
             ck(cudaEventRecord(e1)); ck(cudaEventSynchronize(e1));
             ck(cudaEventElapsedTime(&tk[v], e0, e1));
         }
+        // the whole select of a decode window's layer: the short calls, the two long calls, the fused call
+        float sel[3] = {0, 0, 0};
+        for (int v = 0; v < 3; ++v) {
+            auto run = [&] {
+                if (v == 0) {
+                    k::qsa_block_scores(p.as<float>(), d.as<float>(), query.as<float>(), step.as<int32_t>(), nq, nb, s, b.as<float>(), nullptr, bound);
+                    k::qsa_block_topk(b.as<float>(), step.as<int32_t>(), nq, nb, cap, s, ib.as<int32_t>(), nullptr, bound);
+                } else if (v == 1) {
+                    k::qsa_block_scores_long(p.as<float>(), d.as<float>(), query.as<float>(), step.as<int32_t>(), nq, nb, s, b.as<float>(), nullptr, bound);
+                    k::qsa_block_topk_long(b.as<float>(), step.as<int32_t>(), nq, nb, cap, s, ib.as<int32_t>(), nullptr, bound, scratch.as<int32_t>());
+                } else if (!k::qsa_block_select_long(p.as<float>(), d.as<float>(), query.as<float>(), step.as<int32_t>(), nq, nb, cap, s,
+                                                     b.as<float>(), ib.as<int32_t>(), nullptr, scratch.as<int32_t>())) return;
+            };
+            for (int i = 0; i < 20; ++i) run();
+            ck(cudaDeviceSynchronize());
+            ck(cudaEventRecord(e0));
+            for (int rep = 0; rep < 200; ++rep) run();
+            ck(cudaEventRecord(e1)); ck(cudaEventSynchronize(e1));
+            ck(cudaEventElapsedTime(&sel[v], e0, e1));
+        }
+        std::printf("SELECT ctx=%lld nq=%lld capacity=%lld short_ms=%.6f long_ms=%.6f fused_ms=%.6f\n", (long long)c.context, (long long)nq, (long long)c.capacity, sel[0]/200, sel[1]/200, sel[2]/200);
         std::printf("TOPK ctx=%lld nq=%lld capacity=%lld topk_ms=%.6f long_ms=%.6f\n", (long long)c.context, (long long)nq, (long long)c.capacity, tk[0]/20, tk[1]/20);
         ck(cudaEventDestroy(e0)); ck(cudaEventDestroy(e1));
     }
@@ -192,6 +221,7 @@ int main(int argc, char** argv) {
     // kernels) against the multi kernel's scores and, with STRATA_TOPK_REF=1, the original pick's ids, bit for bit; and their times
     if (argc > 1 && std::strcmp(argv[1], "--dec") == 0) {
         g_long = true;
+        g_fuse = std::getenv("STRATA_PARITY_FUSE") != nullptr;
         for (int64_t n: {1,2,3,4,5,6,7,8})
             for (int64_t context: {9,100,103,8000,65537,131075,240001,262140}) if (context >= n) check({context,n,262144,0,2,false});
         for (int mode: {1,2,3,4,5}) check({131075,4,262144,mode,2,false});

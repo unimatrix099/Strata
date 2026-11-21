@@ -1,0 +1,49 @@
+== fused
+SELECT ctx=8000 nq=1 capacity=262144 short_ms=0.027181 long_ms=0.036499 fused_ms=0.023804
+SELECT ctx=131075 nq=1 capacity=262144 short_ms=0.086005 long_ms=0.047832 fused_ms=0.034217
+SELECT ctx=240000 nq=1 capacity=262144 short_ms=0.114527 long_ms=0.050597 fused_ms=0.042956
+SELECT ctx=8000 nq=2 capacity=262144 short_ms=0.034437 long_ms=0.043189 fused_ms=0.026379
+SELECT ctx=131075 nq=2 capacity=262144 short_ms=0.093264 long_ms=0.050016 fused_ms=0.038150
+SELECT ctx=240000 nq=2 capacity=262144 short_ms=0.143853 long_ms=0.057469 fused_ms=0.048216
+SELECT ctx=8000 nq=4 capacity=262144 short_ms=0.038148 long_ms=0.046405 fused_ms=0.031732
+SELECT ctx=131075 nq=4 capacity=262144 short_ms=0.129085 long_ms=0.061345 fused_ms=0.051193
+SELECT ctx=240000 nq=4 capacity=262144 short_ms=0.215342 long_ms=0.075642 fused_ms=0.066479
+DEC cases=82 scores=7873471 ids=699391 bitwise_scores=true bitwise_ids=true
+== two calls
+DEC cases=82 scores=7873471 ids=699391 bitwise_scores=true bitwise_ids=true
+== full
+TOPK ctx=240000 nq=1024 capacity=262144 topk_ms=1.510055 long_ms=1.402540
+QUALIFIED cases=35 expected_thread_cases=26 scores=223664777 ids=11895800 bitwise_scores=true bitwise_ids=true guards=true
+W-short CTX 16000 prompt_n 15938 prompt 2834 tok/s decode median 81.5 ms/window mean 21.30 [22.05, 20.06, 21.79]
+W-short CTX 32000 prompt_n 31803 prompt 3155 tok/s decode median 82.8 ms/window mean 21.11 [21.4, 20.35, 21.57]
+W-short CTX 48000 prompt_n 47668 prompt 3454 tok/s decode median 84.4 ms/window mean 20.20 [21.24, 18.7, 20.66]
+W-short CTX 64000 prompt_n 63533 prompt 3580 tok/s decode median 82.2 ms/window mean 20.91 [21.12, 20.26, 21.35]
+W-short stage0 0.22 0.14 0.36	W-short stage1 0.24 0.16 0.41
+W-short stage0 0.22 0.16 0.37	W-short stage1 0.24 0.16 0.41
+W-short stage0 0.22 0.15 0.36	W-short stage1 0.25 0.17 0.42
+W-short stage0 0.26 0.17 0.36	W-short stage1 0.28 0.18 0.40
+W-short stage0 0.26 0.10 0.36	W-short stage1 0.28 0.12 0.41
+W-short stage0 0.26 0.09 0.37	W-short stage1 0.29 0.12 0.43
+W-short stage0 0.30 0.19 0.37	W-short stage1 0.33 0.19 0.42
+W-short stage0 0.30 0.12 0.37	W-short stage1 0.34 0.13 0.41
+W-short stage0 0.30 0.12 0.37	W-short stage1 0.33 0.13 0.42
+W-short stage0 0.34 0.20 0.36	W-short stage1 0.37 0.20 0.41
+W-short stage0 0.35 0.15 0.37	W-short stage1 0.38 0.13 0.42
+W-short stage0 0.35 0.14 0.37	W-short stage1 0.39 0.14 0.43
+W-fused CTX 16000 prompt_n 15938 prompt 2842 tok/s decode median 82.2 ms/window mean 21.01 [21.18, 19.73, 22.13]
+W-fused CTX 32000 prompt_n 31803 prompt 3172 tok/s decode median 81.5 ms/window mean 20.51 [20.95, 20.25, 20.34]
+W-fused CTX 48000 prompt_n 47668 prompt 3467 tok/s decode median 84.3 ms/window mean 20.74 [20.81, 19.53, 21.89]
+W-fused CTX 64000 prompt_n 63533 prompt 3598 tok/s decode median 78.0 ms/window mean 20.86 [20.23, 19.57, 22.79]
+W-fused stage0 0.24 0.14 0.36	W-fused stage1 0.27 0.16 0.41
+W-fused stage0 0.24 0.15 0.37	W-fused stage1 0.26 0.16 0.41
+W-fused stage0 0.24 0.15 0.37	W-fused stage1 0.27 0.17 0.42
+W-fused stage0 0.25 0.17 0.36	W-fused stage1 0.28 0.18 0.41
+W-fused stage0 0.26 0.10 0.38	W-fused stage1 0.28 0.12 0.43
+W-fused stage0 0.25 0.10 0.37	W-fused stage1 0.28 0.12 0.41
+W-fused stage0 0.28 0.19 0.36	W-fused stage1 0.30 0.19 0.41
+W-fused stage0 0.28 0.12 0.37	W-fused stage1 0.30 0.13 0.41
+W-fused stage0 0.28 0.12 0.37	W-fused stage1 0.31 0.13 0.42
+W-fused stage0 0.31 0.20 0.36	W-fused stage1 0.34 0.20 0.40
+W-fused stage0 0.32 0.15 0.37	W-fused stage1 0.35 0.13 0.42
+W-fused stage0 0.32 0.14 0.38	W-fused stage1 0.36 0.14 0.44
+Q16 DONE

@@ -1304,6 +1304,14 @@ __global__ void __launch_bounds__(DS_T) block_scores_dec_kernel(const float* __r
         }
     }
 }
+// The decode scorers' grid: at most 48 CTAs, a thread walking several key blocks past 12,288 of them.  One CTA per 256
+// blocks (256 CTAs at a 262K capacity) measured slower here: 78 against 65 us for a 240K-cell call of 4 queries, and
+// 32 CTAs slower again (2x RX 7900 XTX, bench/results/2026-11-21-long-context-speed).  STRATA_SL_GRID: another cap (0: none)
+static unsigned ds_grid(int64_t max_blocks) {
+    static const int cap = [] { const char* v = std::getenv("STRATA_SL_GRID"); return v ? std::atoi(v) : 48; }();
+    const unsigned g = (unsigned) ((max_blocks + DS_T - 1) / DS_T);
+    return cap > 0 && g > (unsigned) cap ? (unsigned) cap : g;
+}
 // STRATA_SCORES_DEC=0: the long-context decode select keeps qsa_block_scores's kernels
 bool scores_dec_on() {
     static const bool on = [] { const char* v = std::getenv("STRATA_SCORES_DEC"); return v == nullptr || v[0] != '0'; }();
@@ -2525,7 +2533,8 @@ struct SpScratch {
     int state[5][SP_MAXQ][2];          // after p digits: prefix, above
     int cnt[SP_MAXQ][SP_MAXCH][2];     // per chunk: cells above the threshold, cells at it
 };
-#define STRATA_SP_PARAM , SpScratch* __restrict__ sp_
+#define STRATA_SP_PARAM , SpScratch* __restrict__ sp_, int sp_ch_
+#define SP_CHK sp_ch_   // HIP: the chunk is the caller's (sp_chunk(): STRATA_SP_CH)
 #define STRATA_SP_BIND auto& g_sp_hist = sp_->hist; auto& g_sp_state = sp_->state; auto& g_sp_cnt = sp_->cnt; (void) g_sp_hist; (void) g_sp_state; (void) g_sp_cnt;
 __global__ void __launch_bounds__(256) topk_split_zero_kernel(SpScratch* __restrict__ sp_) {
     for (int p = 0; p < 4; ++p) sp_->hist[blockIdx.x][p][threadIdx.x] = 0;
@@ -2536,6 +2545,7 @@ __device__ int g_sp_state[5][SP_MAXQ][2];          // after p digits: prefix, ab
 __device__ int g_sp_cnt[SP_MAXQ][SP_MAXCH][2];     // per chunk: cells above the threshold, cells at it
 #define STRATA_SP_PARAM
 #define STRATA_SP_BIND
+#define SP_CHK SP_CH
 #endif
 
 // the digit of pass `p` from its complete histogram: block_topk_kernel's scan as a parallel suffix sum
@@ -2580,7 +2590,7 @@ __global__ void __launch_bounds__(SP_T) topk_split_hist_kernel(const float* __re
     const int32_t* st = steps + (int64_t) q * kStepCount;
     const int64_t n_kv = st[kStepNKv], n_bid = st[kStepNBid], width = st[kStepWidth];
     if (n_kv <= width) return;
-    const int64_t nb = n_bid + 1, b0 = (int64_t) blockIdx.x * SP_CH;
+    const int64_t nb = n_bid + 1, b0 = (int64_t) blockIdx.x * SP_CHK;
     uint32_t prefix = 0;
     int above = 0;
     if (P > 0) {
@@ -2599,7 +2609,7 @@ __global__ void __launch_bounds__(SP_T) topk_split_hist_kernel(const float* __re
     for (int i = lane; i < 256; i += 32) hist[warp][i] = 0;
     __syncwarp();
     const float* sc = scores + (int64_t) q * max_blocks;
-    const int64_t b1 = b0 + SP_CH < nb ? b0 + SP_CH : nb;
+    const int64_t b1 = b0 + SP_CHK < nb ? b0 + SP_CHK : nb;
     for (int64_t b = b0 + t; b < b1; b += SP_T) {
         const int w = b < n_bid ? R : (int) (n_kv - n_bid * R);
         if (w == 0) continue;
@@ -2627,8 +2637,8 @@ __global__ void __launch_bounds__(SP_T) topk_split_count_kernel(const float* __r
     sp_digit(g_sp_hist[q][3], (int) width, ab, d, ab2, s_buf);
     const uint32_t thr = (uint32_t) pa | (uint32_t) d;
     if (blockIdx.x == 0 && t == 0) { g_sp_state[4][q][0] = (int) thr; g_sp_state[4][q][1] = ab2; }
-    const int64_t nb = n_bid + 1, b0 = (int64_t) blockIdx.x * SP_CH;
-    const int64_t b1 = b0 + SP_CH < nb ? b0 + SP_CH : nb;
+    const int64_t nb = n_bid + 1, b0 = (int64_t) blockIdx.x * SP_CHK;
+    const int64_t b1 = b0 + SP_CHK < nb ? b0 + SP_CHK : nb;
     const float* sc = scores + (int64_t) q * max_blocks;
     int gt = 0, eq = 0;
     for (int64_t b = b0 + t; b < b1; b += SP_T) {
@@ -2663,9 +2673,9 @@ __global__ void __launch_bounds__(SP_T) topk_split_emit_kernel(const float* __re
     const int32_t* st = steps + (int64_t) q * kStepCount;
     const int64_t n_kv = st[kStepNKv], n_bid = st[kStepNBid], width = st[kStepWidth];
     int32_t* out = ids + (int64_t) q * cap;
-    const int64_t nb = n_bid + 1, b0 = (int64_t) blockIdx.x * SP_CH;
+    const int64_t nb = n_bid + 1, b0 = (int64_t) blockIdx.x * SP_CHK;
     if (n_kv <= width) {                               // everything is selected: the identity, ascending
-        const int64_t c0 = b0 * R, c1 = (b0 + SP_CH) * R < n_kv ? (b0 + SP_CH) * R : n_kv;
+        const int64_t c0 = b0 * R, c1 = (b0 + SP_CHK) * R < n_kv ? (b0 + SP_CHK) * R : n_kv;
         for (int64_t j = c0 + t; j < c1; j += SP_T) out[j] = (int32_t) j;
         return;
     }
@@ -2683,8 +2693,8 @@ __global__ void __launch_bounds__(SP_T) topk_split_emit_kernel(const float* __re
         s_sel0 = sel;
         s_eqb0 = eqb;
     }
-    const int64_t b1 = b0 + SP_CH < nb ? b0 + SP_CH : nb;
-    const int64_t per = (SP_CH / 32) / SP_W;           // rows of 32 blocks per warp
+    const int64_t b1 = b0 + SP_CHK < nb ? b0 + SP_CHK : nb;
+    const int64_t per = (SP_CHK / 32) / SP_W;           // rows of 32 blocks per warp
     const int64_t w0 = b0 + (int64_t) warp * 32 * per, w1 = w0 + 32 * per < b1 ? w0 + 32 * per : b1;
     const float* sc = scores + (int64_t) q * max_blocks;
     auto weight = [&](int64_t b) -> int { return b < n_bid ? R : (int) (n_kv - n_bid * R); };
@@ -2745,19 +2755,181 @@ __global__ void __launch_bounds__(SP_T) topk_split_emit_kernel(const float* __re
 }
 
 #if defined(__HIPCC__)
+// the split kernels' chunk on HIP, in key blocks per CTA (a multiple of 256): 1,024 (measured against 512, 2,048, 4,096 and
+// 8,192: larger chunks are slower, 8,192 by a third).  STRATA_SP_CH: another
+static int sp_chunk() {
+    static const int ch = [] {
+        const char* v = std::getenv("STRATA_SP_CH"); const int c = v ? std::atoi(v) : 1024;
+        return c < 256 ? 1024 : (c / 256) * 256;
+    }();
+    return ch;
+}
+// ---- gfx11 fused long-context decode select (qsa_block_select_long; STRATA_SELECT_FUSE=0 off): the scorer and the split pick
+// in four launches instead of eight.  A launch in a decode graph costs a few microseconds here whatever it computes, and
+// a 240K-context window paid eight of them in each of its twelve attention layers.  The radix passes keep their digits
+// (8 bits, block_topk_kernel's rule through sp_digit) but two are counted per launch, in a 256-bin table of the first
+// digit and a 65,536-bin table of both: the second digit's histogram is the row of the first digit's value, so the
+// counts every CTA reads are the ones passes P and P + 1 would have made - the same threshold, the same ids.
+//   1  block_scores_dec_kernel's scores (the same bits), each added to the tables of digits 0-1; zeroes the tables of 2-3
+//   2  digits 0-1 from the tables; the cells with that prefix into the tables of digits 2-3
+//   3  digits 2-3: the threshold; each chunk's cells above / at it; zeroes the tables of 0-1 for the next call
+//   4  topk_split_emit_kernel, unchanged
+// The tables live behind SpScratch in the caller's scratch and must be zero before the first call (the verifier's arena is).
+struct SlScratch {
+    int coarse[MQ][2][256];
+    int fine[MQ][2][65536];
+};
+__global__ void __launch_bounds__(DS_T) select_long_score_kernel(const float* __restrict__ pooled,
+                                                                 const float* __restrict__ dead,
+                                                                 const float* __restrict__ q_idx,
+                                                                 const int32_t* __restrict__ steps, int nq,
+                                                                 int64_t max_blocks, float* __restrict__ out,
+                                                                 SlScratch* __restrict__ sl) {
+    __shared__ __align__(16) float4 qs[MQ * IDX_HEADS * (IDX_DIM / 4)];
+    __shared__ int64_t s_nkv[MQ], s_nbid[MQ], s_width[MQ];
+    const int64_t stride = (int64_t) gridDim.x * DS_T;
+    for (int64_t i = (int64_t) blockIdx.x * DS_T + threadIdx.x; i < 65536; i += stride)
+        for (int q = 0; q < nq; ++q) sl->fine[q][1][i] = 0;
+    if (blockIdx.x == 0)
+        for (int q = 0; q < nq; ++q) sl->coarse[q][1][threadIdx.x] = 0;
+    if (threadIdx.x < nq) {
+        s_nkv[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepNKv];
+        s_nbid[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepNBid];
+        s_width[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepWidth];
+    }
+    __syncthreads();
+    int64_t top = 0;
+    for (int q = 0; q < nq; ++q) top = s_nbid[q] > top ? s_nbid[q] : top;
+    if ((int64_t) blockIdx.x * DS_T > top) return;   // CTA-uniform: the barrier below is safe
+    for (int i = threadIdx.x; i < nq * IDX_HEADS * (IDX_DIM / 4); i += blockDim.x)
+        qs[i] = reinterpret_cast<const float4*>(q_idx)[i];
+    __syncthreads();
+    for (int64_t b = (int64_t) blockIdx.x * DS_T + threadIdx.x; b <= top && b < max_blocks; b += stride) {
+        float4 kk[32];
+        const float4* kp = reinterpret_cast<const float4*>(pooled + b * IDX_DIM);
+#pragma unroll
+        for (int m = 0; m < 32; ++m) kk[m] = kp[m];
+        for (int qi = 0; qi < nq; ++qi) {
+            const int64_t n_bid = s_nbid[qi];
+            if (b > n_bid) continue;
+            float score;
+            if (b == n_bid) {   // the query's own tail block: the raw keys of the block being filled
+                float4 kd[32];
+#pragma unroll
+                for (int m = 0; m < 32; ++m) kd[m] = reinterpret_cast<const float4*>(dead)[m];
+                score = ds_score(kd, qs + qi * IDX_HEADS * (IDX_DIM / 4));
+                if (s_nkv[qi] % R != 0) score += 1e9f;
+            } else score = ds_score(kk, qs + qi * IDX_HEADS * (IDX_DIM / 4));
+            out[qi * max_blocks + b] = score;
+            if (s_nkv[qi] <= s_width[qi]) continue;   // everything is selected: no threshold
+            const int w = b < n_bid ? R : (int) (s_nkv[qi] - n_bid * R);
+            if (w == 0) continue;
+            const uint32_t k = order_key(score);
+            atomicAdd(&sl->coarse[qi][0][k >> 24], w);
+            atomicAdd(&sl->fine[qi][0][k >> 16], w);
+        }
+    }
+}
+__global__ void __launch_bounds__(SP_T) select_long_hist_kernel(const float* __restrict__ scores,
+                                                                const int32_t* __restrict__ steps, int64_t max_blocks,
+                                                                SpScratch* __restrict__ sp, SlScratch* __restrict__ sl, int sp_ch_) {
+    __shared__ int s_buf[256];
+    const int q = blockIdx.y, t = threadIdx.x;
+    const int32_t* st = steps + (int64_t) q * kStepCount;
+    const int64_t n_kv = st[kStepNKv], n_bid = st[kStepNBid], width = st[kStepWidth];
+    if (n_kv <= width) return;
+    int d0, ab1, d1, ab2;
+    sp_digit(sl->coarse[q][0], (int) width, 0, d0, ab1, s_buf);
+    sp_digit(sl->fine[q][0] + d0 * 256, (int) width, ab1, d1, ab2, s_buf);
+    const uint32_t prefix = ((uint32_t) d0 << 24) | ((uint32_t) d1 << 16);
+    if (blockIdx.x == 0 && t == 0) { sp->state[2][q][0] = (int) prefix; sp->state[2][q][1] = ab2; }
+    const int64_t nb = n_bid + 1, b0 = (int64_t) blockIdx.x * SP_CHK;
+    if (b0 >= nb) return;
+    const float* sc = scores + (int64_t) q * max_blocks;
+    const int64_t b1 = b0 + SP_CHK < nb ? b0 + SP_CHK : nb;
+    for (int64_t b = b0 + t; b < b1; b += SP_T) {
+        const int w = b < n_bid ? R : (int) (n_kv - n_bid * R);
+        if (w == 0) continue;
+        const uint32_t k = order_key(sc[b]);
+        if ((k >> 16) != (prefix >> 16)) continue;
+        atomicAdd(&sl->coarse[q][1][(k >> 8) & 255], w);
+        atomicAdd(&sl->fine[q][1][k & 0xffffu], w);
+    }
+}
+__global__ void __launch_bounds__(SP_T) select_long_count_kernel(const float* __restrict__ scores,
+                                                                 const int32_t* __restrict__ steps, int64_t max_blocks,
+                                                                 SpScratch* __restrict__ sp, SlScratch* __restrict__ sl, int sp_ch_) {
+    __shared__ int s_buf[256];
+    __shared__ int s_r[2][SP_W];
+    const int q = blockIdx.y, t = threadIdx.x, lane = t & 31, warp = t >> 5;
+    for (int i = (int) blockIdx.x * SP_T + t; i < 65536; i += (int) gridDim.x * SP_T) sl->fine[q][0][i] = 0;   // nothing reads digits 0-1 any more
+    if (blockIdx.x == 0) sl->coarse[q][0][t] = 0;
+    const int32_t* st = steps + (int64_t) q * kStepCount;
+    const int64_t n_kv = st[kStepNKv], n_bid = st[kStepNBid], width = st[kStepWidth];
+    if (n_kv <= width) return;
+    const int pa = sp->state[2][q][0], ab = sp->state[2][q][1];
+    int d2, ab3, d3, ab4;
+    sp_digit(sl->coarse[q][1], (int) width, ab, d2, ab3, s_buf);
+    sp_digit(sl->fine[q][1] + d2 * 256, (int) width, ab3, d3, ab4, s_buf);
+    const uint32_t thr = (uint32_t) pa | ((uint32_t) d2 << 8) | (uint32_t) d3;
+    if (blockIdx.x == 0 && t == 0) { sp->state[4][q][0] = (int) thr; sp->state[4][q][1] = ab4; }
+    const int64_t nb = n_bid + 1, b0 = (int64_t) blockIdx.x * SP_CHK;
+    const int64_t b1 = b0 + SP_CHK < nb ? b0 + SP_CHK : nb;
+    const float* sc = scores + (int64_t) q * max_blocks;
+    int gt = 0, eq = 0;
+    for (int64_t b = b0 + t; b < b1; b += SP_T) {
+        const int w = b < n_bid ? R : (int) (n_kv - n_bid * R);
+        if (w == 0) continue;
+        const uint32_t k = order_key(sc[b]);
+        if (k > thr) gt += w;
+        else if (k == thr) eq += w;
+    }
+    for (int o = 16; o > 0; o >>= 1) {
+        gt += __shfl_xor_sync(0xffffffffu, gt, o);
+        eq += __shfl_xor_sync(0xffffffffu, eq, o);
+    }
+    if (lane == 0) { s_r[0][warp] = gt; s_r[1][warp] = eq; }
+    __syncthreads();
+    if (t == 0) {
+        int g2 = 0, e2 = 0;
+        for (int w2 = 0; w2 < SP_W; ++w2) { g2 += s_r[0][w2]; e2 += s_r[1][w2]; }
+        sp->cnt[q][blockIdx.x][0] = g2;
+        sp->cnt[q][blockIdx.x][1] = e2;
+    }
+}
+static bool qsa_block_select_long_hip(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps,
+                                      int64_t nq, int64_t max_blocks, int64_t cap, float* scores, int32_t* ids,
+                                      cudaStream_t s, int32_t* scratch) {
+    const int ch = sp_chunk();
+    const int64_t nch = (max_blocks + ch - 1) / ch;
+    if (nq < 1 || nq > MQ || nch > SP_MAXCH || scratch == nullptr) return false;
+    const unsigned sgrid = ds_grid(max_blocks);
+    SpScratch* sp = reinterpret_cast<SpScratch*>(scratch);
+    SlScratch* sl = reinterpret_cast<SlScratch*>(sp + 1);
+    const dim3 grid((unsigned) nch, (unsigned) nq);
+    select_long_score_kernel<<<sgrid, DS_T, 0, s>>>(pooled, dead, q_idx, steps, (int) nq, max_blocks, scores, sl);
+    select_long_hist_kernel<<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp, sl, ch);
+    select_long_count_kernel<<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp, sl, ch);
+    topk_split_emit_kernel<<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, cap, ids, sp, ch);
+    const cudaError_t e = cudaGetLastError();
+    if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_select_long: %s\n", cudaGetErrorString(e)); std::exit(1); }
+    return true;
+}
+
 // HIP: the split kernels through the caller's scratch (sizeof(SpScratch), one call at a time per scratch, no initial value)
 static bool qsa_block_topk_split_hip(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t cap,
                                      int32_t* ids, cudaStream_t s, SpScratch* sp) {
-    const int64_t nch = (max_blocks + SP_CH - 1) / SP_CH;
+    const int ch = sp_chunk();
+    const int64_t nch = (max_blocks + ch - 1) / ch;
     if (nq < 1 || nq > SP_MAXQ || nch > SP_MAXCH || sp == nullptr) return false;
     const dim3 grid((unsigned) nch, (unsigned) nq);
     topk_split_zero_kernel<<<(unsigned) nq, 256, 0, s>>>(sp);
-    topk_split_hist_kernel<0><<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp);
-    topk_split_hist_kernel<1><<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp);
-    topk_split_hist_kernel<2><<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp);
-    topk_split_hist_kernel<3><<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp);
-    topk_split_count_kernel<<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp);
-    topk_split_emit_kernel<<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, cap, ids, sp);
+    topk_split_hist_kernel<0><<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp, ch);
+    topk_split_hist_kernel<1><<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp, ch);
+    topk_split_hist_kernel<2><<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp, ch);
+    topk_split_hist_kernel<3><<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp, ch);
+    topk_split_count_kernel<<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, sp, ch);
+    topk_split_emit_kernel<<<grid, SP_T, 0, s>>>(scores, steps, max_blocks, cap, ids, sp, ch);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_topk (split, hip): %s\n", cudaGetErrorString(e)); std::exit(1); }
     return true;
@@ -3226,7 +3398,7 @@ int64_t qsa_topk_multi_scratch_ints(int64_t nq) {
     return (nq < MT_MAXQ ? nq : MT_MAXQ) * (int64_t) MT_Q_INTS;
 #elif defined(__HIPCC__)
     (void) nq;
-    return (int64_t) ((sizeof(SpScratch) + sizeof(int32_t) - 1) / sizeof(int32_t));   // the split kernels' histograms, states and counts
+    return (int64_t) ((sizeof(SpScratch) + sizeof(SlScratch) + sizeof(int32_t) - 1) / sizeof(int32_t));   // the split kernels' histograms, states and counts, then the fused select's tables
 #else
     (void) nq;
     return 0;
@@ -3260,6 +3432,26 @@ void qsa_block_topk_long(const float* scores, const int32_t* steps, int64_t nq, 
     qsa_block_topk(scores, steps, nq, max_blocks, cap, s, ids, stream, active_blocks);
 }
 
+bool qsa_block_select_long(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps, int64_t nq,
+                           int64_t max_blocks, int64_t cap, const QsaShapes& s, float* scores, int32_t* ids, void* stream,
+                           int32_t* multi_scratch) {
+#if defined(__HIPCC__)
+    // gfx11: the scorer and the pick in four launches (select_long_*).  STRATA_SELECT_FUSE=0 keeps the two calls
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_SELECT_FUSE"); const char* sp = std::getenv("STRATA_TOPK_SPLIT");
+        return (v == nullptr || v[0] != '0') && (sp == nullptr || sp[0] != '0') && std::getenv("STRATA_TOPK_OLD") == nullptr;
+    }();
+    if (on && scores_dec_on() && scores_multi_on() && s.idx_dim == IDX_DIM && s.idx_n_head == IDX_HEADS && s.idx_block == R &&
+        cap >= qsa_selection_width(kTopkMaxCells, s))
+        return qsa_block_select_long_hip(pooled, dead, q_idx, steps, nq, max_blocks, cap, scores, ids, (cudaStream_t) stream,
+                                         multi_scratch);
+#else
+    (void) pooled; (void) dead; (void) q_idx; (void) steps; (void) nq; (void) max_blocks; (void) cap; (void) s; (void) scores;
+    (void) ids; (void) stream; (void) multi_scratch;
+#endif
+    return false;
+}
+
 void qsa_block_scores_long(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps, int64_t nq,
                            int64_t max_blocks, const QsaShapes& s, float* scores, void* stream, int64_t active_blocks) {
 #if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
@@ -3271,7 +3463,7 @@ void qsa_block_scores_long(const float* pooled, const float* dead, const float* 
     // gfx11: a thread per key block (block_scores_dec_kernel), the same bits.  STRATA_SCORES_DEC=0 keeps qsa_block_scores's kernels
     if (scores_dec_on() && nq > 0 && s.idx_dim == IDX_DIM && s.idx_n_head == IDX_HEADS && s.idx_block == R && scores_multi_on() &&
         nq <= MQ && active_blocks <= 0) {
-        const unsigned grid = (unsigned) ((max_blocks + DS_T - 1) / DS_T);
+        const unsigned grid = ds_grid(max_blocks);
         block_scores_dec_kernel<<<grid, DS_T, 0, (cudaStream_t) stream>>>(pooled, dead, q_idx, steps, (int) nq, max_blocks, scores);
         const cudaError_t e = cudaGetLastError();
         if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_scores_long (dec): %s\n", cudaGetErrorString(e)); std::exit(1); }

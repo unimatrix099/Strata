@@ -1,0 +1,104 @@
+TIMING ctx=8000 nq=1 baseline_ms=0.012465 candidate_ms=0.055652 speedup=0.223981 trials=4 repeats_per_trial=10
+SELECT ctx=8000 nq=1 capacity=262144 short_ms=0.027008 long_ms=0.041343 fused_ms=0.027149
+TOPK ctx=8000 nq=1 capacity=262144 topk_ms=0.038278 long_ms=0.044406
+TIMING ctx=131075 nq=1 baseline_ms=0.045181 candidate_ms=0.067442 speedup=0.669924 trials=4 repeats_per_trial=10
+SELECT ctx=131075 nq=1 capacity=262144 short_ms=0.084777 long_ms=0.052299 fused_ms=0.039244
+TOPK ctx=131075 nq=1 capacity=262144 topk_ms=0.087659 long_ms=0.048454
+TIMING ctx=240000 nq=1 baseline_ms=0.072198 candidate_ms=0.085905 speedup=0.840439 trials=4 repeats_per_trial=10
+SELECT ctx=240000 nq=1 capacity=262144 short_ms=0.113011 long_ms=0.055953 fused_ms=0.048388
+TOPK ctx=240000 nq=1 capacity=262144 topk_ms=0.103501 long_ms=0.045450
+TIMING ctx=8000 nq=2 baseline_ms=0.015962 candidate_ms=0.063895 speedup=0.249816 trials=4 repeats_per_trial=10
+SELECT ctx=8000 nq=2 capacity=262144 short_ms=0.032128 long_ms=0.047204 fused_ms=0.029282
+TOPK ctx=8000 nq=2 capacity=262144 topk_ms=0.032202 long_ms=0.057330
+TIMING ctx=131075 nq=2 baseline_ms=0.072092 candidate_ms=0.079396 speedup=0.908005 trials=4 repeats_per_trial=10
+SELECT ctx=131075 nq=2 capacity=262144 short_ms=0.092791 long_ms=0.057246 fused_ms=0.047122
+TOPK ctx=131075 nq=2 capacity=262144 topk_ms=0.076771 long_ms=0.047184
+TIMING ctx=240000 nq=2 baseline_ms=0.111368 candidate_ms=0.096774 speedup=1.150806 trials=4 repeats_per_trial=10
+SELECT ctx=240000 nq=2 capacity=262144 short_ms=0.141619 long_ms=0.062992 fused_ms=0.059960
+TOPK ctx=240000 nq=2 capacity=262144 topk_ms=0.102191 long_ms=0.043926
+TIMING ctx=8000 nq=4 baseline_ms=0.020701 candidate_ms=0.071707 speedup=0.288692 trials=4 repeats_per_trial=10
+SELECT ctx=8000 nq=4 capacity=262144 short_ms=0.038618 long_ms=0.050092 fused_ms=0.034032
+TOPK ctx=8000 nq=4 capacity=262144 topk_ms=0.037822 long_ms=0.055202
+TIMING ctx=131075 nq=4 baseline_ms=0.125220 candidate_ms=0.091346 speedup=1.370835 trials=4 repeats_per_trial=10
+SELECT ctx=131075 nq=4 capacity=262144 short_ms=0.128841 long_ms=0.066175 fused_ms=0.057395
+TOPK ctx=131075 nq=4 capacity=262144 topk_ms=0.073652 long_ms=0.044216
+TIMING ctx=240000 nq=4 baseline_ms=0.189587 candidate_ms=0.115473 speedup=1.641834 trials=4 repeats_per_trial=10
+SELECT ctx=240000 nq=4 capacity=262144 short_ms=0.213778 long_ms=0.083076 fused_ms=0.077713
+TOPK ctx=240000 nq=4 capacity=262144 topk_ms=0.090355 long_ms=0.041134
+TIMING ctx=8000 nq=2 baseline_ms=0.016310 candidate_ms=0.066330 speedup=0.245895 trials=4 repeats_per_trial=10
+SELECT ctx=8000 nq=2 capacity=131072 short_ms=0.024587 long_ms=0.049744 fused_ms=0.029716
+TOPK ctx=8000 nq=2 capacity=131072 topk_ms=0.020672 long_ms=0.062230
+TIMING ctx=120000 nq=2 baseline_ms=0.072726 candidate_ms=0.090687 speedup=0.801943 trials=4 repeats_per_trial=10
+SELECT ctx=120000 nq=2 capacity=131072 short_ms=0.081697 long_ms=0.055939 fused_ms=0.046797
+TOPK ctx=120000 nq=2 capacity=131072 topk_ms=0.053162 long_ms=0.051464
+TIMING ctx=8000 nq=4 baseline_ms=0.022102 candidate_ms=0.077861 speedup=0.283868 trials=4 repeats_per_trial=10
+SELECT ctx=8000 nq=4 capacity=131072 short_ms=0.027654 long_ms=0.053833 fused_ms=0.034089
+TOPK ctx=8000 nq=4 capacity=131072 topk_ms=0.020102 long_ms=0.061376
+TIMING ctx=120000 nq=4 baseline_ms=0.128040 candidate_ms=0.107245 speedup=1.193904 trials=4 repeats_per_trial=10
+SELECT ctx=120000 nq=4 capacity=131072 short_ms=0.109218 long_ms=0.066494 fused_ms=0.058245
+TOPK ctx=120000 nq=4 capacity=131072 topk_ms=0.046994 long_ms=0.046546
+DEC cases=82 scores=7873471 ids=699391 bitwise_scores=true bitwise_ids=true
+P2-long-prof CTX 8000 prompt_n 7995 prompt 1827 tok/s decode median 82.6 ms/window mean 20.79 [21.27, 20.22, 20.88]
+P2-long-prof CTX 128000 prompt_n 126994 prompt 4067 tok/s decode median 80.3 ms/window mean 21.37 [21.12, 21.6, 21.39]
+P2-long-prof CTX 240000 prompt_n 238068 prompt 4088 tok/s decode median 77.6 ms/window mean 21.30 [22.09, 20.2, 21.6]
+P2-long-prof PROF stage0 scores+topk 0.45 kv-resolve 0.24 attention 0.36 total 11.41
+P2-long-prof PROF stage1 scores+topk 0.49 kv-resolve 0.21 attention 0.42 total 11.43
+P2-long-prof PROF stage0 scores+topk 0.46 kv-resolve 0.20 attention 0.38 total 12.14
+P2-long-prof PROF stage1 scores+topk 0.51 kv-resolve 0.16 attention 0.44 total 12.28
+P2-long-prof PROF stage0 scores+topk 0.45 kv-resolve 0.19 attention 0.37 total 11.58
+P2-long-prof PROF stage1 scores+topk 0.49 kv-resolve 0.18 attention 0.42 total 11.54
+P2-long-prof PROF stage0 scores+topk 0.57 kv-resolve 0.26 attention 0.37 total 11.79
+P2-long-prof PROF stage1 scores+topk 0.62 kv-resolve 0.23 attention 0.42 total 11.72
+P2-long-prof PROF stage0 scores+topk 0.57 kv-resolve 0.20 attention 0.37 total 11.74
+P2-long-prof PROF stage1 scores+topk 0.63 kv-resolve 0.17 attention 0.42 total 11.82
+P2-long-prof PROF stage0 scores+topk 0.57 kv-resolve 0.21 attention 0.37 total 11.60
+P2-long-prof PROF stage1 scores+topk 0.62 kv-resolve 0.18 attention 0.42 total 11.73
+P2-fuse-prof CTX 8000 prompt_n 7995 prompt 2006 tok/s decode median 80.8 ms/window mean 20.96 [22.06, 19.49, 21.34]
+P2-fuse-prof CTX 128000 prompt_n 126994 prompt 4052 tok/s decode median 78.1 ms/window mean 21.66 [21.83, 20.99, 22.17]
+P2-fuse-prof CTX 240000 prompt_n 238068 prompt 4084 tok/s decode median 83.4 ms/window mean 22.15 [22.84, 20.99, 22.63]
+P2-fuse-prof PROF stage0 scores+topk 0.42 kv-resolve 0.24 attention 0.36 total 11.53
+P2-fuse-prof PROF stage1 scores+topk 0.47 kv-resolve 0.21 attention 0.42 total 11.55
+P2-fuse-prof PROF stage0 scores+topk 0.43 kv-resolve 0.20 attention 0.38 total 12.06
+P2-fuse-prof PROF stage1 scores+topk 0.49 kv-resolve 0.15 attention 0.44 total 12.24
+P2-fuse-prof PROF stage0 scores+topk 0.42 kv-resolve 0.19 attention 0.37 total 11.68
+P2-fuse-prof PROF stage1 scores+topk 0.47 kv-resolve 0.17 attention 0.42 total 11.70
+P2-fuse-prof PROF stage0 scores+topk 0.57 kv-resolve 0.26 attention 0.37 total 11.87
+P2-fuse-prof PROF stage1 scores+topk 0.63 kv-resolve 0.23 attention 0.42 total 11.90
+P2-fuse-prof PROF stage0 scores+topk 0.58 kv-resolve 0.21 attention 0.38 total 11.97
+P2-fuse-prof PROF stage1 scores+topk 0.64 kv-resolve 0.17 attention 0.43 total 12.16
+P2-fuse-prof PROF stage0 scores+topk 0.58 kv-resolve 0.22 attention 0.38 total 11.96
+P2-fuse-prof PROF stage1 scores+topk 0.65 kv-resolve 0.19 attention 0.43 total 11.99
+P2-fuse-at0-prof CTX 8000 prompt_n 7995 prompt 1827 tok/s decode median 77.9 ms/window mean 21.22 [21.15, 20.48, 22.04]
+P2-fuse-at0-prof CTX 128000 prompt_n 126994 prompt 4048 tok/s decode median 90.2 ms/window mean 21.27 [20.29, 20.61, 22.92]
+P2-fuse-at0-prof CTX 240000 prompt_n 238068 prompt 4087 tok/s decode median 79.8 ms/window mean 21.50 [23.01, 20.26, 21.24]
+P2-fuse-at0-prof PROF stage0 scores+topk 0.43 kv-resolve 0.25 attention 0.38 total 12.05
+P2-fuse-at0-prof PROF stage1 scores+topk 0.48 kv-resolve 0.21 attention 0.42 total 11.85
+P2-fuse-at0-prof PROF stage0 scores+topk 0.43 kv-resolve 0.20 attention 0.38 total 11.86
+P2-fuse-at0-prof PROF stage1 scores+topk 0.48 kv-resolve 0.15 attention 0.43 total 11.86
+P2-fuse-at0-prof PROF stage0 scores+topk 0.43 kv-resolve 0.20 attention 0.38 total 11.90
+P2-fuse-at0-prof PROF stage1 scores+topk 0.48 kv-resolve 0.18 attention 0.43 total 11.76
+P2-fuse-at0-prof PROF stage0 scores+topk 0.57 kv-resolve 0.25 attention 0.37 total 11.68
+P2-fuse-at0-prof PROF stage1 scores+topk 0.63 kv-resolve 0.22 attention 0.42 total 11.56
+P2-fuse-at0-prof PROF stage0 scores+topk 0.58 kv-resolve 0.21 attention 0.38 total 11.96
+P2-fuse-at0-prof PROF stage1 scores+topk 0.63 kv-resolve 0.16 attention 0.43 total 11.90
+P2-fuse-at0-prof PROF stage0 scores+topk 0.58 kv-resolve 0.21 attention 0.37 total 11.82
+P2-fuse-at0-prof PROF stage1 scores+topk 0.63 kv-resolve 0.17 attention 0.42 total 11.64
+F2-long-1 CTX 8000 prompt_n 7995 prompt 2008 tok/s decode median 100.4 ms/window mean 16.99 [17.15, 16.16, 17.67]
+F2-long-1 CTX 128000 prompt_n 126994 prompt 4074 tok/s decode median 94.7 ms/window mean 18.10 [17.69, 17.36, 19.25]
+F2-long-1 CTX 240000 prompt_n 238068 prompt 4083 tok/s decode median 92.1 ms/window mean 18.42 [18.46, 17.41, 19.4]
+F2-fuse-1 CTX 8000 prompt_n 7995 prompt 1999 tok/s decode median 97.6 ms/window mean 17.65 [18.2, 16.88, 17.88]
+F2-fuse-1 CTX 128000 prompt_n 126994 prompt 4016 tok/s decode median 98.0 ms/window mean 17.75 [17.81, 17.86, 17.59]
+F2-fuse-1 CTX 240000 prompt_n 238068 prompt 4032 tok/s decode median 97.6 ms/window mean 18.39 [18.56, 17.53, 19.09]
+F2-fuse-at0-1 CTX 8000 prompt_n 7995 prompt 2008 tok/s decode median 96.2 ms/window mean 17.45 [17.62, 16.89, 17.83]
+F2-fuse-at0-1 CTX 128000 prompt_n 126994 prompt 4078 tok/s decode median 99.0 ms/window mean 17.48 [17.25, 17.36, 17.83]
+F2-fuse-at0-1 CTX 240000 prompt_n 238068 prompt 4099 tok/s decode median 94.2 ms/window mean 18.20 [18.4, 17.11, 19.08]
+F2-long-2 CTX 8000 prompt_n 7995 prompt 1829 tok/s decode median 104.5 ms/window mean 17.30 [17.64, 16.98, 17.29]
+F2-long-2 CTX 128000 prompt_n 126994 prompt 4062 tok/s decode median 99.1 ms/window mean 17.91 [18.12, 17.15, 18.45]
+F2-long-2 CTX 240000 prompt_n 238068 prompt 4086 tok/s decode median 95.1 ms/window mean 18.34 [18.83, 17.07, 19.11]
+F2-fuse-2 CTX 8000 prompt_n 7995 prompt 2018 tok/s decode median 108.0 ms/window mean 16.71 [16.49, 16.71, 16.94]
+F2-fuse-2 CTX 128000 prompt_n 126994 prompt 4076 tok/s decode median 98.1 ms/window mean 17.82 [17.38, 17.28, 18.8]
+F2-fuse-2 CTX 240000 prompt_n 238068 prompt 4078 tok/s decode median 95.9 ms/window mean 18.28 [18.17, 17.59, 19.07]
+F2-fuse-at0-2 CTX 8000 prompt_n 7995 prompt 2005 tok/s decode median 101.7 ms/window mean 17.42 [18.41, 16.51, 17.35]
+F2-fuse-at0-2 CTX 128000 prompt_n 126994 prompt 4061 tok/s decode median 99.8 ms/window mean 17.77 [17.8, 17.07, 18.45]
+F2-fuse-at0-2 CTX 240000 prompt_n 238068 prompt 4088 tok/s decode median 95.2 ms/window mean 18.36 [19.19, 17.87, 18.01]
+Q12 DONE
