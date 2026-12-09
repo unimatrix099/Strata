@@ -41,3 +41,10 @@ moe_routed 4.1 ms (20%), hc_pre 5.4 (26%), gdn 3.8 (18%), router_shared 2.5 (12%
 Expert reads are ~2x off the bandwidth ideal; the rest is per-layer fixed cost (hc_pre ~68 us per call, gdn ~126 us per layer), not bandwidth.
 Tried (single runs, +-3% noise): STRATA_Q4_GRAPH=1 (+2.5%), +ONE_STREAM (+3%), ONE_STREAM alone (+0.7%), STRATA_RDNA23=1 forced on the XTX with a local
 patch to its card guard (plain +4%, MTP +0..5%, same text) - none is a lever; the patch was not kept. q4-lite has no multi-GPU option (no layer split).
+
+## Using both GPUs for Qwen4: data-parallel replicas (conc.py, qwen4-balanced-rep2.json)
+
+`"gpu": [1, 0], "replicas": 2` runs one strata-q4-lite per card, requests go to the least busy one. Balanced needs `--vram-reserve 3072`: with the default reserve
+the replica on the display card (GPU 0) dies at start ("ling32: no memory for the split activations"); with it 1,143 of 10,240 experts sit in pinned RAM.
+Greedy 384-token requests, 2 reps: 1 stream 109 tok/s; 2 concurrent streams 201 tok/s aggregate (107 each, 1.85x); 4 concurrent 203 tok/s (queued, 2 replicas full).
+No single-stream gain. strata-q4-lite has no layer split; --split-serve is documented as slower than a layer split on two alike cards.
