@@ -1,0 +1,45 @@
+strata-q4-lite: note: VRAM reserve 1000 -> 1476 MiB for the MTP drafter (prefill chunk 1024, context 8192, 1 slot)
+strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set LimitMEMLOCK=infinity, elsewhere run `ulimit -l unlimited`
+PLE table: the lock in RAM failed (): reading rows from the drive
+model Qwen4-35B-A3B-Balanced tier balanced format strata_v1.2 geometry q4_lite, 894 trunk tensors
+PLE table IQ4_NL: 160003086 rows
+q4lite: mixers state arena 358.3 MiB for 1 slot(s)
+q4lite tier: the placement starts from the usage profile /home/node/.strata/q4lite-usage/Qwen4-35B-A3B-Balanced.strata.bin (4739 tokens)
+q4lite tier: slab size classes (bytes: on the card / all): 1392640: 2400 / 2400; 1785856: 4320 / 4320; 2179072: 1120 / 1120; 2441216: 1680 / 1680; 2703360: 720 / 720;
+q4lite tier: 18640 of 18640 MiB of experts on the card (100.0 % of the experts), the rest in pinned RAM; floor 1476 MiB, 4.9 s
+experts: 10240 in VRAM (18.20 GiB), 0 in pinned host memory (0.00 GiB), ranked by STRP profile; card free before 20.03 GiB (elastic)
+kv: 0.16 of 0.16 GiB mapped under 20 pools (virtual, grows with the context)
+tier: 9320 of 9320 chunks of experts on the card (100.0 % of the experts), 0 chunks given to the KV, 0 taken back
+q4lite: trunk 2.77 GiB, experts 18.20 GiB, 40 layers, load 0.8 s, packed S8 copies 0.00 GiB
+MTP: weights 203.4 MiB (fp32), experts 254 MiB, scratch + KV 480 MiB, load 0.5 s
+prompt 0 (41 tokens): prefill 0.18 s; plain decode 300 tokens 4.54 s (65.85 tok/s)
+MTP profile:
+  attn_run            0.108 ms/call    6.8 %
+  embed_fc_emb        0.083 ms/call    5.2 %
+  fc_hid              0.074 ms/call    4.7 %
+  hc_attn             0.091 ms/call    5.7 %
+  hc_mlp              0.089 ms/call    5.6 %
+  head_sync           0.734 ms/call   46.1 %
+  merge_inject        0.026 ms/call    1.6 %
+  moe_routed          0.075 ms/call    4.7 %
+  o_inject            0.070 ms/call    4.4 %
+  qkv_gemv            0.160 ms/call   10.1 %
+  router_shared       0.082 ms/call    5.1 %
+  total 1.593 ms/call over 266 calls
+spec profile (prefill chunks + verify windows):
+  attn                  2.058 ms/call   10.1 %
+  embed                 0.433 ms/call    2.1 %
+  gdn                   3.753 ms/call   18.3 %
+  hc_final              1.154 ms/call    5.6 %
+  hc_pre                5.380 ms/call   26.3 %
+  head_sync             0.048 ms/call    0.2 %
+  moe_routed            4.082 ms/call   20.0 %
+  ple                   1.116 ms/call    5.5 %
+  router_shared         2.438 ms/call   11.9 %
+  total 20.463 ms/call over 134 calls
+  spec K=2: 300 tokens, 133 rounds (2.25 tok/round), decode 3.16 s (94.62 tok/s; verify 20.0 ms/round, mtp 3.8 ms/round, launch 0.0 ms/round), prefill+mtp 0.10 s -> IDENTICAL
+  acceptance per step: step1 0.797 (106/133) step2 0.585 (62/106)
+ids: 8160 579 264 7047 1817 421 11177 310 279 11488 436 34810 18887 7873 25 271 16 13 220 2972 15771 2598 279 38622 64700 561 1156 6587 264 12654 7873 314 449 436 34810 318 78994 39642 11851 8 6297 13 1049 3749 1510 447 63 321 1510 611 63 5245 11 2107 10042 303 393 46 7 16 14646 854 22373 13 1049 1902 2830 4479 18034 321 264 2716 10121 3010 13 271 17 13 220 2972 35 23544 279 6886 2791 67678 64700 198 262 348 256 1946 10752 393 46 7 16 14646 364 1510 447 7561 353 1144 264 5010 2336 318 34491 303 12654 8 310 3436 6679 321 836 11811 2663 13 198 262 348 256 1946 10752 393 46 7 16 14646 364 1510 611 63 318 7949 17077 3514 823 286 279 3140 5742 1429 1455 321 20368 279 10121 1906 681 353 1144 264 795 5759 421 5954 393 46 7 16 14646 34736 11 34872 11 321 311 50123 13 357 90651 10278 1103 369 279 11088 5576 364 411 13 198 262 348 256 348 29292 579 5617 3309 1510 49416 19063 290 13061 63 9 3404 1503 6681 411 1172 279 26338 321 369 11205 303 351 11 3154 424 7309 32237 13 4213 11 24141 424 19470 440 264 10675 321 264 90651 10278 1103 369 279 5129 11767 291 1560 310 19264 348 4993 9 424 4138 13 353 668 3300 279 11048 7873 318 8256 478 53019 391 12734 1697 8 430 424 579 279 3481 4087 364 11767 291 4602 11 694 353 2493 6088 1510 52560 13061 63 430 264 12654 291 10242 13 6558 579 8941 310 279 11048 799 364 279 5839 4087 310 1420 279 393 46 7
+SUMMARY: 1 / 1 prompts identical; plain 65.85 tok/s, spec K=2 94.62 tok/s (x1.44); 2.25 tokens/round; acceptance per step: step1 0.797 step2 0.585
+usage tracking: 13 rounds, 0 swaps, 100.0 % of the routed experts were on the card (first round 100.0 %, now 100.0 %)
+drive reads of experts: 0 (every expert was in VRAM or pinned RAM)

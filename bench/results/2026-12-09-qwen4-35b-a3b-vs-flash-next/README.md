@@ -33,3 +33,11 @@ is not the merge. Bisect (runvars*.log): STRATA_GFX11_DEFAULTS=0 and STRATA_HIP_
 the 10 misc switches do not. HIP_FAST_DEC turns on `rdna_gr` (fused_gr.cu) and `rdna_mmvq`. The engine log also prints
 "hc: the rdna read differs from the plain read on this card - not used". Set `"STRATA_HIP_FAST_DEC": "0"` in the production config before installing the merged engine.
 Qwen4 on strata-q4-lite is not affected (its answers are correct, e.g. capital of France; 139 tok/s on a short chat).
+
+## Profile of Qwen4 Balanced decode (strata-q4-lite CLI, STRATA_Q4_PROFILE=1, MTP K=2, 1 GPU; prof-*.txt, prof.sh)
+
+Plain decode 65 tok/s (15 ms/token); with MTP 94 tok/s, 2.25 tokens per 20.1 ms verify window (acceptance 80% / 59%). Verify window by part:
+moe_routed 4.1 ms (20%), hc_pre 5.4 (26%), gdn 3.8 (18%), router_shared 2.5 (12%), attn 2.1 (10%), hc_final 1.2 (6%), ple 1.1 (5%), embed 0.4.
+Expert reads are ~2x off the bandwidth ideal; the rest is per-layer fixed cost (hc_pre ~68 us per call, gdn ~126 us per layer), not bandwidth.
+Tried (single runs, +-3% noise): STRATA_Q4_GRAPH=1 (+2.5%), +ONE_STREAM (+3%), ONE_STREAM alone (+0.7%), STRATA_RDNA23=1 forced on the XTX with a local
+patch to its card guard (plain +4%, MTP +0..5%, same text) - none is a lever; the patch was not kept. q4-lite has no multi-GPU option (no layer split).
