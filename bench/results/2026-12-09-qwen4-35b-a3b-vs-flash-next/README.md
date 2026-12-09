@@ -21,12 +21,12 @@ Needs the merged tree's `terminal/serve` (the template uses `{% generation %}`; 
 | **Qwen4-35B-A3B Balanced** (97.4% of experts on the card) | 1 | **122.2 (128.0)** | 2,249 | 2,152 | 1,939 |
 | **Qwen4-35B-A3B Compact** (all experts on the card) | 1 | **161.2 (160.4)** | 2,422 | 2,330 | 2,278 |
 
-Qwen4 vs Qwen3.8 (merged engine row): Balanced decode +2% median (one GPU against two); Compact +34%. Prompt speed: Qwen4 wins at 4.5K (+65-78%
+Qwen4 vs Qwen3.8 (merged engine row): Balanced decode +2% median (one GPU against two); Compact +34%. Prompt speed: Qwen4 wins at 4.5K (+63-76%
 vs the old engine), Qwen3.8 wins from 18K up (Qwen4 18K -23% / 36K -46% for Balanced), since Qwen3.8 reads a prompt on two cards.
 Draft acceptance (MTP) dominates decode tok/s and is text dependent; single decode runs vary +-4%. Quality was NOT compared here (the pack's own
 numbers: Balanced picks the original's next token 96.8%, Compact 89.3%; the IQ3_S Swift model was not scored against Qwen3.8's original).
 
-## Upstream bug found: STRATA_HIP_FAST_DEC=1 (a gfx11 default since 0.2.2x) breaks Qwen3.8 Swift IQ3_S decode on gfx1100
+## Upstream bug found: STRATA_HIP_FAST_DEC=1 (a gfx11 default in current upstream) breaks Qwen3.8 Swift IQ3_S decode on gfx1100
 
 Output is token noise from the first token (draft acceptance 2/91), decode ~58 tok/s. Pure upstream 3c18849d1 (no fork code) does the same, so it
 is not the merge. Bisect (runvars*.log): STRATA_GFX11_DEFAULTS=0 and STRATA_HIP_FAST_DEC=0 each fix it; HC_Q8=0, the expert/EXPDEC group, the GDN group and
