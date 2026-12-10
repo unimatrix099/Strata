@@ -105,6 +105,8 @@ public:
     // from fd (int32 n + n * hc*D floats, then uint64 bytes + the K / V cells of that chunk in layers [0, split)), and after the last chunk the rest of the other card's state (uint64 bytes + bytes), which is
     // imported: from then on this engine has the whole context and decodes alone.
     bool set_pipe_source(int fd, int split, long tokens, std::string& err);
+    void clear_pipe_source();   // drop a pipeline source that will not be read to its end (cancel, error): the next forward() computes all layers again
+    bool pipe_pending() const;  // a pipeline source is set and not yet read to its end
     double pipe_import_ms = 0;
     int streams_width() const { return m_ ? m_->cfg.hcD() : 0; }
     int n_layers() const { return m_ ? m_->cfg.n_layers : 0; }

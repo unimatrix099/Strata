@@ -42,8 +42,12 @@ constexpr int kTail = 3;   // ixb - 1
 
 inline size_t al16(size_t x) { return (x + 15) & ~size_t(15); }
 
-float* g_cos = nullptr;
-float* g_sin = nullptr;
+// rope tables, one pair per device (two engines on two cards in one process: the layer pipeline); g_cos / g_sin read the current device's pair
+float* g_cos_dev[64] = {};
+float* g_sin_dev[64] = {};
+inline int attn_cur_dev() { int d = 0; cudaGetDevice(&d); return (d >= 0 && d < 64) ? d : 0; }
+#define g_cos (g_cos_dev[attn_cur_dev()])
+#define g_sin (g_sin_dev[attn_cur_dev()])
 
 bool shape_ok(const AttnShape& s, std::string& err) {
     const auto& g = strata::core::kCompiledGeometry;
@@ -566,11 +570,12 @@ bool attn_global_init(const AttnShape& s, int max_pos, std::string& err) {
         setenv("STRATA_ATTN_DAILY", "1", 1);
 #endif
     }
-    if (g_cos) attn_global_release();
+    const int dev = attn_cur_dev();
+    if (g_cos_dev[dev]) attn_global_release();
     const int pairs = s.n_rot / 2;
     std::vector<float> hc((size_t) max_pos * pairs), hs((size_t) max_pos * pairs);
     K::build_rope_table(s.n_rot, K::rope_scaling(), max_pos, hc.data(), hs.data());
-    if (cudaMalloc((void**) &g_cos, hc.size() * 4) != cudaSuccess || cudaMalloc((void**) &g_sin, hs.size() * 4) != cudaSuccess) {
+    if (cudaMalloc((void**) &g_cos_dev[dev], hc.size() * 4) != cudaSuccess || cudaMalloc((void**) &g_sin_dev[dev], hs.size() * 4) != cudaSuccess) {
         err = "attn_global_init: cudaMalloc failed";
         return false;
     }
@@ -580,11 +585,12 @@ bool attn_global_init(const AttnShape& s, int max_pos, std::string& err) {
     return true;
 }
 
-void attn_global_release() {
-    if (g_cos) K::rope_table_release(g_cos);
-    cudaFree(g_cos);
-    cudaFree(g_sin);
-    g_cos = g_sin = nullptr;
+void attn_global_release() {   // the current device's tables
+    const int dev = attn_cur_dev();
+    if (g_cos_dev[dev]) K::rope_table_release(g_cos_dev[dev]);
+    cudaFree(g_cos_dev[dev]);
+    cudaFree(g_sin_dev[dev]);
+    g_cos_dev[dev] = g_sin_dev[dev] = nullptr;
     gpu::bw_qsa_release();
 }
 

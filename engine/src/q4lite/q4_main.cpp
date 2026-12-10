@@ -59,6 +59,8 @@
 #include <string>
 #include <vector>
 
+#include "q4_pipe.hpp"
+
 #ifndef Q4LITE_VERSION
 #define Q4LITE_VERSION "dev"
 #endif
@@ -68,7 +70,8 @@ using namespace strata::q4lite;
 namespace {
 struct Opts {
     std::string model, ple, ids_csv, ids_file, jobs, out, capture_dir, mtp, prompts;
-    std::string pipe_part, pipe_fifo; int pipe_split = 20;   // two-card layer pipeline (proof of concept): --pipe-part ref|a|b, --pipe-fifo PATH, --pipe-split L
+    std::string pipe_part, pipe_fifo; int pipe_split = 20;
+    int pipe_front = -1; uint64_t pipe_front_reserve_mib = 3072; int pipe_min = 2048;   // --pipe-front DEV: the layer pipeline in one process (q4_pipe.hpp); --pipe-front-reserve-mib; --pipe-min N: serve uses it for >= N new prompt tokens   // two-card layer pipeline (proof of concept): --pipe-part ref|a|b, --pipe-fifo PATH, --pipe-split L
     std::string draft_kind, dflash2, draft_vocab, draft_tap, draft_fallback, lookup_sizes;
     float draft_conf = -1.0f;           // --draft-conf F (default 0.35 on sm_120 under STRATA_BW_Q4=1, else 0.0)
     int df2_tree_n = -1;                // --tree 0|1 or window width (-1 = auto 16 when bw::tree16_on else 8)
@@ -194,6 +197,9 @@ bool parse_args(int argc, char** argv, Opts& o) {
         else if (a == "--pipe-part") o.pipe_part = next();
         else if (a == "--pipe-fifo") o.pipe_fifo = next();
         else if (a == "--pipe-split") o.pipe_split = std::atoi(next());
+        else if (a == "--pipe-front") o.pipe_front = std::atoi(next());
+        else if (a == "--pipe-front-reserve-mib") o.pipe_front_reserve_mib = static_cast<uint64_t>(std::atoll(next()));
+        else if (a == "--pipe-min") o.pipe_min = std::atoi(next());
         else if (a == "--gen") o.gen = std::atoi(next());
         else if (a == "--bench-window") o.bench_win = next();
         else if (a == "--reps") o.reps = std::atoi(next());
@@ -835,6 +841,52 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+#if !defined(_WIN32)
+    // ---- --pipe-front DEV: a second engine on another card for the layer pipeline (q4_pipe.hpp).  It runs layers [0, L) of prompt chunks only: its trunk, its own PLE
+    // reader (memory-mapped, the page cache is shared), fp16 K / V, one slot, and the experts of its layers on its card first (expert id order = layer order).
+    struct FrontParts { GpuModel model; strata::kernels::PleTable ple; Q4Engine eng; };
+    std::unique_ptr<FrontParts> front_parts;
+    PipeFront front;
+    if (o.pipe_front >= 0) {
+        const int L = o.pipe_split;
+        if (o.pipe_front == o.device || L < 1 || L >= model.cfg.n_layers) { std::fprintf(stderr, "--pipe-front %d: needs another card than --device and 1 <= --pipe-split < %d\n", o.pipe_front, model.cfg.n_layers); return 2; }
+        if (eo.kv_format != 0 || slots_asked > 1 || eo.loop_passes >= 2) { std::fprintf(stderr, "--pipe-front: fp16 K/V (--kv fp16), one slot and no Loop only\n"); return 2; }
+        front_parts.reset(new FrontParts);
+        FrontParts& F = *front_parts;
+        cudaSetDevice(o.pipe_front);
+        LoadOptions flo = lo;
+        flo.device = o.pipe_front;
+        flo.load_experts = false;
+        if (!F.model.load(f, flo, err)) { std::fprintf(stderr, "pipe front load: %s\n", err.c_str()); return 1; }
+        if (!o.ple.empty()) {
+            strata::kernels::PleIoOptions io;
+            io.mode = strata::kernels::PleIo::Mmap;
+            if (!F.ple.open(o.ple, err, io)) { std::fprintf(stderr, "pipe front PLE: %s\n", err.c_str()); return 1; }
+        }
+        EngineOptions feo = eo;
+        feo.device = o.pipe_front;
+        feo.slots = 1;
+        feo.kv_elastic = nullptr;
+        feo.kv_elastic_more.clear();
+        feo.warm_df2_windows = false;
+        feo.profile = false;
+        if (!F.eng.init(F.model, feo, o.ple.empty() ? nullptr : &F.ple, err)) { std::fprintf(stderr, "pipe front engine: %s\n", err.c_str()); return 1; }
+        F.eng.set_graphs(false);
+        const uint64_t ffree = q4_free_device_bytes(o.pipe_front);
+        const uint64_t fres = o.pipe_front_reserve_mib << 20;
+        ExpertPlan fplan;
+        fplan.vram_budget = ffree > fres ? ffree - fres : 0;   // id order = layer order: the experts of layers [0, L) first
+        if (!F.model.load_experts(f, fplan, err)) { std::fprintf(stderr, "pipe front experts: %s\n", err.c_str()); return 1; }
+        std::printf("pipe front: card %d, layers [0, %d): experts %d in VRAM (%.2f GiB), %d in pinned host memory (%.2f GiB); card free before %.2f GiB\n", o.pipe_front, L,
+                    F.model.experts_vram, F.model.expert_vram_bytes / 1073741824.0, F.model.experts_host, F.model.expert_host_bytes / 1073741824.0, ffree / 1073741824.0);
+        front.eng = &F.eng;
+        front.dev = o.pipe_front;
+        front.L = L;
+        front.chunk = o.max_tokens;
+        { const cudaError_t le = cudaGetLastError(); if (le != cudaSuccess) std::fprintf(stderr, "pipe front: a CUDA error was left by its setup: %s\n", cudaGetErrorString(le)); }
+        cudaSetDevice(o.device);
+    }
+#endif
     if (o.serve) {
         ServeCfg sc;
         sc.max_ctx = o.max_ctx;
@@ -929,12 +981,13 @@ int main(int argc, char** argv) {
         int ffd = -1;
         if (part == "a") ffd = ::open(o.pipe_fifo.c_str(), O_WRONLY);
         if (part == "b") ffd = ::open(o.pipe_fifo.c_str(), O_RDONLY);
-        if (part != "ref" && ffd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s\n", o.pipe_fifo.c_str()); return 1; }
+        if (part == "one" && !front.eng) { std::fprintf(stderr, "--pipe-part one needs --pipe-front DEV\n"); return 2; }
+        if (part != "ref" && part != "one" && ffd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s\n", o.pipe_fifo.c_str()); return 1; }
         if (ffd >= 0) ::fcntl(ffd, F_SETPIPE_SZ, 1 << 20);
         int gfd = -1;   // the start signal of every repetition (b -> a), so that a does not run ahead while b still decodes
         if (part == "a") gfd = ::open((o.pipe_fifo + ".go").c_str(), O_RDONLY);
         if (part == "b") gfd = ::open((o.pipe_fifo + ".go").c_str(), O_WRONLY);
-        if (part != "ref" && gfd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s.go\n", o.pipe_fifo.c_str()); return 1; }
+        if (part != "ref" && part != "one" && gfd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s.go\n", o.pipe_fifo.c_str()); return 1; }
         for (int rep = 0; rep < std::max(1, o.reps); ++rep) {
             char go = 1;
             if (part == "a" && ::read(gfd, &go, 1) != 1) return 0;
@@ -973,6 +1026,7 @@ int main(int argc, char** argv) {
                 continue;
             }
             if (part == "b" && !eng.set_pipe_source(ffd, L, P, err)) { std::fprintf(stderr, "pipe b: %s\n", err.c_str()); return 1; }
+            if (part == "one" && !(front.start(ids.data(), P, err) && eng.set_pipe_source(front.read_fd(), L, P, err))) { std::fprintf(stderr, "pipe one: %s\n", err.c_str()); return 1; }
             std::vector<int> out;
             double pf = 0, dg = 0;
             if (use_mtp) {
@@ -998,6 +1052,10 @@ int main(int argc, char** argv) {
                     cur = nxt;
                 }
                 dg = secs() - pf;
+            }
+            if (part == "one") {
+                if (!front.join(err)) { std::fprintf(stderr, "pipe one: %s\n", err.c_str()); return 1; }
+                std::printf("pipe front: card busy %.3f s, last chunk sent at %.3f s\n", front.busy_s, front.sent_s);
             }
             std::printf("pipe %s rep %d: prompt %d tokens %.3f s (%.1f tok/s)%s; %s decode %zu tokens %.2f s (%.2f tok/s); state import %.0f ms\nids:", part.c_str(), rep, P, pf, P / pf,
                         use_mtp ? " incl. the drafter's read" : "", use_mtp ? "MTP" : "plain", out.size(), dg, (out.size() - 1) / std::max(1e-9, dg), eng.pipe_import_ms);

@@ -880,6 +880,7 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
             std::vector<uint8_t> blob(sb);
             if (!pipe_rd(I.pipe_fd, blob.data(), sb)) { err = "forward: pipeline state read failed"; return false; }
             ok = import_state(0, I.pipe_split, blob.data(), blob.size(), err, 2);
+            I.pipe_fd = -1;
             pipe_import_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ti).count();
         }
         return ok;
@@ -2326,6 +2327,9 @@ bool Q4Engine::set_pipe_source(int fd, int split, long tokens, std::string& err)
     I.pipe_fd = fd; I.pipe_split = split; I.pipe_left = tokens;
     return true;
 }
+
+void Q4Engine::clear_pipe_source() { p_->pipe_fd = -1; p_->pipe_left = 0; }
+bool Q4Engine::pipe_pending() const { return p_->pipe_fd >= 0 && p_->pipe_left > 0; }
 
 bool Q4Engine::forward_part(const int* ids, int N, int l0, int l1, const float* h_in, float* h_out, std::string& err, int* argmax_last, std::vector<float>* logits_last) {
     Impl& I = *p_;
