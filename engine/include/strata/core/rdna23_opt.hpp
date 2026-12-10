@@ -88,12 +88,6 @@ inline Rdna23Card rdna23_match_props(const Rdna23Props& p) noexcept {
         if (name_ok || (rdna23_generic_name(p.name) && p.pci_device_id == 0x744cu)) return Rdna23Card::Rx7900Xt;
     }
 
-    if (arch_eq(p.gcnArchName, "gfx1100") && (p.multiProcessorCount == 48 || p.multiProcessorCount == 96) &&
-        p.totalGlobalMem >= (22ull << 30) && p.totalGlobalMem <= (26ull << 30)) {   // RX 7900 XTX: only with the test switch STRATA_RDNA23_XTX=1 (the 7900 XT's tuning, not measured as a default)
-        const char* x = std::getenv("STRATA_RDNA23_XTX");
-        if (x != nullptr && x[0] == '1' && x[1] == '\0') return Rdna23Card::Rx7900Xt;
-    }
-
     if (arch_eq(p.gcnArchName, "gfx1031") &&
         (p.multiProcessorCount == 20 || p.multiProcessorCount == 40) &&
         p.totalGlobalMem >= (10ull << 30) && p.totalGlobalMem <= (14ull << 30)) {

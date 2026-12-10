@@ -31,5 +31,6 @@ Stopped (gate: fewer kernels must give at least +3 % per step). Fusing more of t
 expert) removes launches, which this test shows are already hidden. A gain would need less work per layer (memory
 traffic of the trunk weights per round), which is outside this plan.
 
-Kept: `STRATA_GRAPH_NODES=1` (prints the node count of a captured verify window; diagnostic) and the XTX test switch
-(no effect unless set; the default path is unchanged).
+Kept: `STRATA_GRAPH_NODES=1` (prints the node count of a captured verify window; diagnostic). The XTX test switch was
+used for this measurement only (commit 1f94369d8) and removed again afterwards: it touched
+`engine/include/strata/core/rdna23_opt.hpp`, which the main `strata` engine (Qwen3.8) also uses, and it gave nothing.
