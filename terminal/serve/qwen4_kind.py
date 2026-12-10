@@ -102,6 +102,21 @@ def engine_runs_pipe(exe: str | None, cfg: dict | None = None) -> bool:
     return str((features(_resolve_exe_path(exe, cfg), cfg) or {}).get("pipe")) == "1"
 
 
+def engine_runs_parallel(exe: str | None, cfg: dict | None = None) -> bool:
+    """The config's own engine says it has batch slots (`--features`: parallel=1).  Used only when a start asks for more than one request and the installed engine's version does not say so
+    (a development build named by the config's "exe"); an engine that cannot be asked: False."""
+    return str((features(_resolve_exe_path(exe, cfg), cfg) or {}).get("parallel")) == "1"
+
+
+def _parallel_ok(build, cfg: dict, asked) -> bool:
+    """Slots for this start: the installed engine has them (qwen4_family.parallel_offered), or more than one request is asked for explicitly and the config's engine says parallel=1."""
+    from strata_control import qwen4_family
+    if qwen4_family.parallel_offered(build, cfg.get("backend")):
+        return True
+    backend = str(cfg.get("backend") or "").lower()
+    return (asked or 0) > 1 and backend != "sycl" and qwen4_family.uses_standalone_host(build, cfg.get("backend")) and engine_runs_parallel(None, cfg)
+
+
 def _resolve_exe_path(exe: str | None, cfg: dict | None = None) -> str | None:
     cand = exe or (cfg or {}).get("exe")
     if not cand:
@@ -596,7 +611,7 @@ def strata_engine_args(cfg: dict, exe: str | None = None, *, announce: bool = Tr
     df2_cap = engine_reads_dflash2(exe, cfg) if str(cfg.get("backend") or "cuda").lower() in ("cuda", "sycl") else False
     known = {k: v for k, v in qwen4_family.STRATA_SERVE_FLAGS.items()
              if k not in qwen4_family.STRATA_SERVE_GATED
-             or (k in qwen4_family.PARALLEL_FLAGS and qwen4_family.parallel_offered(build, cfg.get("backend")))
+             or (k in qwen4_family.PARALLEL_FLAGS and _parallel_ok(build, cfg, _requested_parallel(args, cfg)))
              or (k == "--ram-reserve-mib" and qwen4_family.ram_reserve_flag_ready())
              or (k == qwen4_family.VISION_RESERVE_FLAG and pictures_ok and str(cfg.get("backend") or "cuda").lower() == "cuda" and qwen4_family.engine_has("vision"))      # the person's own value; CUDA only (a Mac never gets it)
              or (k == qwen4_family.STRATA_KV_FLAG and qwen4_family.strata_kv_flag_ready() and qwen4_family.kv_flag_wanted(cfg.get("backend")))      # --kv only when the host takes it and this is not a Mac (Metal ignores it)
@@ -776,8 +791,9 @@ def _with_parallel(out: list, cfg: dict, build, *, announce: bool = True) -> lis
     from strata_control import qwen4_family
     asked = _requested_parallel(out, cfg)
     out = _without(out, qwen4_family.PARALLEL_FLAGS)
-    if not qwen4_family.parallel_offered(build, cfg.get("backend")):
+    if not _parallel_ok(build, cfg, asked):
         return out
+    offered = qwen4_family.parallel_offered(build, cfg.get("backend"))
     loop_on = qwen4_family.ENGINE_FILE_FLAGS["loop"] in out
     if loop_on:
         if announce and (asked or 0) > 1:
@@ -802,6 +818,8 @@ def _with_parallel(out: list, cfg: dict, build, *, announce: bool = True) -> lis
         note = qwen4_family.parallel_note(build, asked, vram, ctx)
         if note:
             print(f"[strata] Qwen4-35B-A3B: {note}", flush=True)
+    if not offered:                                                      # the config's engine said parallel=1 (asked > 1 explicitly, see _parallel_ok)
+        return out + [qwen4_family.STRATA_BUILD_FLAGS["parallel"], str(min(int(asked), qwen4_family.PARALLEL_MAX))]
     return out + qwen4_family.parallel_args(asked, build, cfg.get("backend"))
 
 
