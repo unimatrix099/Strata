@@ -11,6 +11,8 @@
 // input of o_proj / out_proj (the attention / GDN output) too.  The engine passes both x (true domain, for the BF16 in_proj_a/b) and xr (rotated, for the S_K ones).
 // N tokens at positions pos0 .. pos0 + N - 1 (text: the three mrope streams all equal the position).
 #pragma once
+#include <vector>
+#include <cstdint>
 
 #include "q4_engine.hpp"
 
@@ -53,6 +55,10 @@ public:
     }
     // Q4-ELASTIC: the KV pools hold at least cells positions (elastic pools map more chunks, taken from the expert tier); call between forward() calls, nothing in flight
     virtual bool ensure_ctx(int cells, std::string& err) { (void)cells; (void)err; return true; }
+    // two-card layer pipeline (proof of concept): the state of layers [l0, l1) of the current slot at position pos (GDN: recurrent state + conv history; attention: the K / V cells and
+    // the indexer state), as bytes for the same layers of another engine of the same model.  The stream must be idle.
+    virtual bool export_layers(int l0, int l1, int pos, std::vector<uint8_t>& out, std::string& err) { (void)l0; (void)l1; (void)pos; (void)out; err = "export_layers: not supported"; return false; }
+    virtual bool import_layers(int l0, int l1, int pos, const uint8_t* data, size_t bytes, std::string& err) { (void)l0; (void)l1; (void)pos; (void)data; (void)bytes; err = "import_layers: not supported"; return false; }
     // after a run of CUDA-graph decode steps (the GDN layers were not called on the host): bring the GDN layers' host position counters to `pos`
     virtual void sync_gdn_pos(int pos) { (void)pos; }
     // CUDA-graph decode (N = 1): decode_graph_ok() says the attention layers can be captured.  Before EVERY graph launch (also the first) call set_decode_pos(pos, s) on the

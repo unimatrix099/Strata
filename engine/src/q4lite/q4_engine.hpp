@@ -93,6 +93,20 @@ public:
     // Runs ids[0..N) at positions pos .. pos+N-1.  Logits of the LAST n_logits of them go to `logits` [n_logits][V].
     // argmax_out (optional, n_logits ints): the greedy token of each returned logits row, computed on the device (logits may then be null: no logits D2H)
     bool forward(const int* ids, int N, int n_logits, std::vector<float>* logits, std::string& err, int* argmax_out = nullptr);
+    // ---- two-card layer pipeline (proof of concept): layers [l0, l1) of a prompt chunk.  l0 == 0 embeds the ids, else the residual streams [N][hc*D] come from h_in (host);
+    // l1 == n_layers runs the final read + the head (argmax_last: the greedy token of the last row, logits_last: its logits), else the streams after layer l1 - 1 go to h_out (host).
+    // The position and the PLE context advance as in forward(); the mixers of the layers outside [l0, l1) are not touched.
+    bool forward_part(const int* ids, int N, int l0, int l1, const float* h_in, float* h_out, std::string& err, int* argmax_last = nullptr, std::vector<float>* logits_last = nullptr);
+    // the state of layers [l0, l1) at pos() (the mixers' state + the PLE conv history when a PLE layer is in the range): export appends to `out`; import needs the same pos() here
+    bool export_state(int l0, int l1, std::vector<uint8_t>& out, std::string& err);
+    bool import_state(int l0, int l1, const uint8_t* data, size_t bytes, std::string& err);
+    // the receiving side of the pipeline: the next `tokens` prompt tokens given to forward() run only layers [split, n) here; the streams after layer split - 1 of every chunk are read
+    // from fd (int32 n + n * hc*D floats, as the other card's forward_part wrote them), and after the last chunk the other card's state of layers [0, split) (uint64 bytes + bytes), which is
+    // imported: from then on this engine has the whole context and decodes alone.
+    bool set_pipe_source(int fd, int split, long tokens, std::string& err);
+    double pipe_import_ms = 0;
+    int streams_width() const { return m_ ? m_->cfg.hcD() : 0; }
+    int n_layers() const { return m_ ? m_->cfg.n_layers : 0; }
     // the residual streams [N][hc*D] after the last layer for the last forward() (for the R39 comparison)
     bool last_streams(std::vector<float>& out, int rows, std::string& err);
     // the ids of the NEXT forward() call (a prefill chunk): the engine gathers their PLE rows on the host while the GPU runs the current chunk.  Optional; one use (cleared by forward and reset).

@@ -23,6 +23,9 @@
 #include "strata/kernels/ngram.hpp"
 #include "strata/kernels/mrope.hpp"
 
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
 #include <cuda_fp16.h>
 
 #include <algorithm>
@@ -236,6 +239,8 @@ __global__ void k_halo_ple_seed_dequant(const uint8_t* __restrict__ q8_rows, int
 }  // namespace
 
 struct Q4Engine::Impl {
+    int pipe_fd = -1, pipe_split = 0; long pipe_left = 0; float* pipe_buf = nullptr; bool in_pipe = false;   // set_pipe_source
+    bool part = false; int part_l0 = 0, part_l1 = 0; const float* part_in = nullptr; float* part_out = nullptr;   // forward_part (two-card layer pipeline)
     cudaStream_t s = nullptr, s2 = nullptr;   // s2: the shared expert runs beside the router and the routed experts
     cudaEvent_t ev_fork = nullptr, ev_join = nullptr;
     std::unique_ptr<Mixers> mix;
@@ -383,6 +388,8 @@ struct Q4Engine::Impl {
 
 Q4Engine::Q4Engine() : p_(new Impl) {}
 Q4Engine::~Q4Engine() { destroy(); }
+
+static bool pipe_rd(int fd, void* p, size_t n);
 
 bool Q4Engine::init(GpuModel& model, const EngineOptions& o, strata::kernels::PleTable* ple, std::string& err) {
     destroy();
@@ -851,6 +858,27 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
     Impl& I = *p_;
     const Q4Cfg& c = m_->cfg;
     if (N < 1 || N > opt.max_tokens) { err = "forward: N must be 1.." + std::to_string(opt.max_tokens); return false; }
+    if (I.pipe_fd >= 0 && I.pipe_left > 0 && !I.in_pipe && !I.part) {
+        // the receiving side of the two-card pipeline: this chunk's layers [0, split) ran on the other card
+        if (I.batch || I.win_req || I.tree_req || !ids || N > I.pipe_left) { err = "forward: the pipeline source takes plain prompt chunks only"; return false; }
+        int32_t nn = 0;
+        if (!pipe_rd(I.pipe_fd, &nn, 4) || nn != N || !pipe_rd(I.pipe_fd, I.pipe_buf, static_cast<size_t>(N) * c.hcD() * sizeof(float))) { err = "forward: pipeline read failed (chunk sizes must match)"; return false; }
+        I.in_pipe = true; I.part = true; I.part_l0 = I.pipe_split; I.part_l1 = c.n_layers; I.part_in = I.pipe_buf; I.part_out = nullptr;
+        bool ok = forward(ids, N, n_logits, logits, err, argmax_out);
+        I.part = false; I.in_pipe = false;
+        if (!ok) return false;
+        I.pipe_left -= N;
+        if (I.pipe_left == 0) {
+            const auto ti = std::chrono::steady_clock::now();
+            uint64_t sb = 0;
+            if (!pipe_rd(I.pipe_fd, &sb, 8)) { err = "forward: pipeline state read failed"; return false; }
+            std::vector<uint8_t> blob(sb);
+            if (!pipe_rd(I.pipe_fd, blob.data(), sb)) { err = "forward: pipeline state read failed"; return false; }
+            ok = import_state(0, I.pipe_split, blob.data(), blob.size(), err);
+            pipe_import_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ti).count();
+        }
+        return ok;
+    }
     if (!I.batch && pos_ + N > opt.max_ctx) { err = "forward: context full (" + std::to_string(opt.max_ctx) + ")"; return false; }   // (a batched step checks every slot's position in forward_batch / forward_segments)
     if (!I.batch && opt.kv_elastic && !I.mix->ensure_ctx(pos_ + N, err)) return false;   // Q4-ELASTIC: map the KV chunks this call needs (the expert tier gives them up); a batched step does it per slot
     if (m_->tracker && !m_->tracker->tick(N, I.s, err)) return false;   // Q4-ELASTIC: the usage counts are read, hot experts swapped in between two forward() calls (also in batched steps: the counts cover the rows of every slot)
@@ -1894,7 +1922,7 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
         I.win_mode = false; g_win_gemv = false; g_win_dev = -1;
         return ok;
     }
-    const bool graphs = I.graphs && !embd_in && !I.batch && N == 1 && n_logits <= 1 && !opt.capture && !opt.profile && !m_->stager;   // the SSD tier syncs the stream at every MoE layer
+    const bool graphs = I.graphs && !I.part && !embd_in && !I.batch && N == 1 && n_logits <= 1 && !opt.capture && !opt.profile && !m_->stager;   // the SSD tier syncs the stream at every MoE layer
     if (graphs) {
         // ---- decode with CUDA graphs: the GDN / MoE / hyper-connection work between two eager points (the PLE gather, an attention mixer) is one captured graph
         if (I.gdn_pos_dirty || !I.graph_ready) { I.mix->sync_gdn_pos(pos_); I.gdn_pos_dirty = false; }
@@ -2101,7 +2129,12 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
 
     // ---- generic path (prefill, verify batches, capture, profile)
     if (I.gdn_pos_dirty) { I.mix->sync_gdn_pos(pos_); I.gdn_pos_dirty = false; }
-    f_embed(s);
+    const int part_l0 = I.part ? I.part_l0 : 0, part_l1 = I.part ? I.part_l1 : c.n_layers;
+    if (part_l0 > 0) {
+        if (!cu_ok(cudaMemcpyAsync(I.h, I.part_in, static_cast<size_t>(N) * HD * sizeof(float), cudaMemcpyHostToDevice, s), "streams H2D", err)) return false;
+    } else {
+        f_embed(s);
+    }
     if (embd_fail) { err = "forward: the picture rows upload failed"; return false; }
     capture(-1, "embed", I.x, D);
     sec("embed");
@@ -2154,7 +2187,7 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
         return true;
     };
     if (!loop_run) {
-        for (int il = 0; il < c.n_layers; ++il)
+        for (int il = part_l0; il < part_l1; ++il)
             if (!run_layer(il)) return false;
     } else {
         // the owner's Loop (q4_loop.hpp): the stock pass over the prelude and the core, T - 1 extra core passes from the core's input state, then the coda
@@ -2181,7 +2214,11 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
         for (int il = LA.core_end(); il < c.n_layers; ++il)
             if (!run_layer(il)) return false;
     }
-    f_final(s);
+    if (part_l1 < c.n_layers) {
+        if (!cu_ok(cudaMemcpyAsync(I.part_out, I.h, static_cast<size_t>(N) * HD * sizeof(float), cudaMemcpyDeviceToHost, s), "streams D2H", err)) return false;
+    } else {
+        f_final(s);
+    }
     if (I.ple && I.has_ple && !I.hint.empty() && !opt.profile) {
         // the whole chunk is queued: gather the PLE rows of the next chunk (host hash + table reads) while the GPU works
         const int n2 = static_cast<int>(I.hint.size());
@@ -2237,6 +2274,63 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
     }
     last_forward_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     return true;
+}
+
+#if !defined(_WIN32)
+static bool pipe_rd(int fd, void* p, size_t n) { char* c = static_cast<char*>(p); while (n) { const ssize_t r = ::read(fd, c, n); if (r <= 0) return false; c += r; n -= static_cast<size_t>(r); } return true; }
+#else
+static bool pipe_rd(int, void*, size_t) { return false; }
+#endif
+
+bool Q4Engine::export_state(int l0, int l1, std::vector<uint8_t>& out, std::string& err) {
+    Impl& I = *p_;
+    const Q4Cfg& c = m_->cfg;
+    if (!cu_ok(cudaStreamSynchronize(I.s), "export_state", err)) return false;
+    if (!I.mix->export_layers(l0, l1, pos_, out, err)) return false;
+    bool ple_in = false;
+    for (int il = l0; il < l1; ++il) ple_in = ple_in || m_->layers[il].ple.present;
+    if (ple_in && I.ple_hist) {
+        const size_t b = sizeof(float) * c.hcD() * (c.ple_conv_k - 1) * c.ngram, at = out.size();
+        out.resize(at + b);
+        if (!cu_ok(cudaMemcpy(out.data() + at, I.ple_hist, b, cudaMemcpyDeviceToHost), "ple_hist D2H", err)) return false;
+    }
+    return true;
+}
+
+bool Q4Engine::import_state(int l0, int l1, const uint8_t* data, size_t bytes, std::string& err) {
+    Impl& I = *p_;
+    const Q4Cfg& c = m_->cfg;
+    if (!cu_ok(cudaStreamSynchronize(I.s), "import_state", err)) return false;
+    bool ple_in = false;
+    for (int il = l0; il < l1; ++il) ple_in = ple_in || m_->layers[il].ple.present;
+    size_t pb = 0;
+    if (ple_in && I.ple_hist) {
+        pb = sizeof(float) * c.hcD() * (c.ple_conv_k - 1) * c.ngram;
+        if (bytes < pb) { err = "import_state: short"; return false; }
+        if (!cu_ok(cudaMemcpy(I.ple_hist, data + bytes - pb, pb, cudaMemcpyHostToDevice), "ple_hist H2D", err)) return false;
+    }
+    if (!I.mix->import_layers(l0, l1, pos_, data, bytes - pb, err)) return false;
+    I.gdn_pos_dirty = true;
+    return true;
+}
+
+bool Q4Engine::set_pipe_source(int fd, int split, long tokens, std::string& err) {
+    Impl& I = *p_;
+    if (split < 1 || split >= m_->cfg.n_layers || tokens < 1 || I.loop || opt.slots > 1) { err = "set_pipe_source: bad split / mode"; return false; }
+    if (!I.pipe_buf && !cu_ok(cudaMallocHost(&I.pipe_buf, static_cast<size_t>(opt.max_tokens) * m_->cfg.hcD() * sizeof(float)), "pipe buffer", err)) return false;
+    I.pipe_fd = fd; I.pipe_split = split; I.pipe_left = tokens;
+    return true;
+}
+
+bool Q4Engine::forward_part(const int* ids, int N, int l0, int l1, const float* h_in, float* h_out, std::string& err, int* argmax_last, std::vector<float>* logits_last) {
+    Impl& I = *p_;
+    const int L = m_->cfg.n_layers;
+    if (l0 < 0 || l1 > L || l0 >= l1 || (l0 > 0 && !h_in) || (l1 < L && !h_out) || I.loop) { err = "forward_part: bad layer range"; return false; }
+    I.part = true; I.part_l0 = l0; I.part_l1 = l1; I.part_in = h_in; I.part_out = h_out;
+    const bool head = l1 == L && (argmax_last || logits_last);
+    const bool ok = forward(ids, N, head ? 1 : 0, head ? logits_last : nullptr, err, head ? argmax_last : nullptr);
+    I.part = false;
+    return ok;
 }
 
 // ---- --parallel: one decode step of B sequences.  Row r runs ids[r] in slot slots[r] (distinct slots) at that slot's next position; the dense, hyper-connection, router and expert work

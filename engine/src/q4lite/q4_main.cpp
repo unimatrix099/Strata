@@ -34,6 +34,10 @@
 #include "q4_moe_cpu_rdna23.hpp"
 #include "strata/core/rdna23_opt.hpp"
 #include "q4_halo.hpp"
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 #ifdef _WIN32
 #include <io.h>
@@ -64,6 +68,7 @@ using namespace strata::q4lite;
 namespace {
 struct Opts {
     std::string model, ple, ids_csv, ids_file, jobs, out, capture_dir, mtp, prompts;
+    std::string pipe_part, pipe_fifo; int pipe_split = 20;   // two-card layer pipeline (proof of concept): --pipe-part ref|a|b, --pipe-fifo PATH, --pipe-split L
     std::string draft_kind, dflash2, draft_vocab, draft_tap, draft_fallback, lookup_sizes;
     float draft_conf = -1.0f;           // --draft-conf F (default 0.35 on sm_120 under STRATA_BW_Q4=1, else 0.0)
     int df2_tree_n = -1;                // --tree 0|1 or window width (-1 = auto 16 when bw::tree16_on else 8)
@@ -186,6 +191,9 @@ bool parse_args(int argc, char** argv, Opts& o) {
         else if (a == "--par-test") o.par_test = true;   // --prompts FILE --gen N --parallel P: the prompts alone, then in batch slots together: per-slot ids compared, aggregate tok/s
         else if (a == "--ids") o.ids_csv = next();
         else if (a == "--ids-file") o.ids_file = next();
+        else if (a == "--pipe-part") o.pipe_part = next();
+        else if (a == "--pipe-fifo") o.pipe_fifo = next();
+        else if (a == "--pipe-split") o.pipe_split = std::atoi(next());
         else if (a == "--gen") o.gen = std::atoi(next());
         else if (a == "--bench-window") o.bench_win = next();
         else if (a == "--reps") o.reps = std::atoi(next());
@@ -646,6 +654,13 @@ int main(int argc, char** argv) {
         if (o.vram_budget_gb >= 0.0) eopt.vram_cap_bytes = static_cast<uint64_t>(o.vram_budget_gb * 1073741824.0);
         std::string how = "expert id order";
         if (o.expert_order != "id" && !expert_hot_order(f, eopt.order, how)) { std::fprintf(stderr, "expert order: %s\n", how.c_str()); return 1; }
+        if (o.pipe_part == "a") {   // layer pipeline: this card runs only layers [0, L), their experts go on the card first (run with --usage-profile off)
+            const int ne = model.cfg.n_exp, tot = model.cfg.n_layers * ne;
+            if (eopt.order.empty()) { eopt.order.resize(static_cast<size_t>(tot)); for (int k = 0; k < tot; ++k) eopt.order[static_cast<size_t>(k)] = k; }
+            const bool is_a = o.pipe_part == "a";
+            const int L = o.pipe_split;
+            std::stable_partition(eopt.order.begin(), eopt.order.end(), [&](auto k) { return (static_cast<int>(k) / ne < L) == is_a; });
+        }
         if (!el_experts.init(f, model, eopt, err)) { std::fprintf(stderr, "elastic experts: %s\n", err.c_str()); return 1; }
         kv_el.set_source(&el_experts);
         for (auto& k : kv_els) k->set_source(&el_experts);
@@ -901,6 +916,94 @@ int main(int argc, char** argv) {
         while (std::getline(pf, ln)) { std::vector<int> v = parse_ids(ln); if (!v.empty()) pl.push_back(std::move(v)); }
         return par_selftest(eng, pl, o.gen, o.max_tokens);
     }
+#if !defined(_WIN32)
+    if (!o.pipe_part.empty() && !o.ids_csv.empty()) {
+        // ---- two-card layer pipeline (proof of concept).  Part a (one process, one card) runs layers [0, L) of every prompt chunk and sends the residual streams down the fifo; part b
+        // (another process on the other card) runs layers [L, n) + the head of that chunk while a is already on the next one.  After the last chunk a sends its state of layers [0, L);
+        // b imports it and decodes alone, as the stock engine does (MTP included).  ref = the stock engine in one process, same measurements.
+        const std::vector<int> ids = parse_ids(o.ids_csv);
+        const int P = static_cast<int>(ids.size());
+        const int L = o.pipe_split, HD = eng.streams_width();
+        const std::string& part = o.pipe_part;
+        auto wr = [](int fd, const void* p, size_t n) { const char* c = static_cast<const char*>(p); while (n) { const ssize_t r = ::write(fd, c, n); if (r <= 0) return false; c += r; n -= static_cast<size_t>(r); } return true; };
+        int ffd = -1;
+        if (part == "a") ffd = ::open(o.pipe_fifo.c_str(), O_WRONLY);
+        if (part == "b") ffd = ::open(o.pipe_fifo.c_str(), O_RDONLY);
+        if (part != "ref" && ffd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s\n", o.pipe_fifo.c_str()); return 1; }
+        if (ffd >= 0) ::fcntl(ffd, F_SETPIPE_SZ, 1 << 20);
+        int gfd = -1;   // the start signal of every repetition (b -> a), so that a does not run ahead while b still decodes
+        if (part == "a") gfd = ::open((o.pipe_fifo + ".go").c_str(), O_RDONLY);
+        if (part == "b") gfd = ::open((o.pipe_fifo + ".go").c_str(), O_WRONLY);
+        if (part != "ref" && gfd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s.go\n", o.pipe_fifo.c_str()); return 1; }
+        for (int rep = 0; rep < std::max(1, o.reps); ++rep) {
+            char go = 1;
+            if (part == "a" && ::read(gfd, &go, 1) != 1) return 0;
+            if (part == "b" && ::write(gfd, &go, 1) != 1) { std::fprintf(stderr, "pipe b: go signal\n"); return 1; }
+            const auto t0 = std::chrono::steady_clock::now();
+            auto secs = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
+            if (part == "a") {
+                float* hb = nullptr;
+                if (cudaMallocHost(&hb, static_cast<size_t>(o.max_tokens) * HD * sizeof(float)) != cudaSuccess) { std::fprintf(stderr, "pipe: host buffer\n"); return 1; }
+                eng.reset();
+                double busy = 0;
+                for (int done = 0; done < P;) {
+                    const int n = std::min(o.max_tokens, P - done);
+                    const double tb = secs();
+                    if (done + n < P) eng.hint_next(ids.data() + done + n, std::min(o.max_tokens, P - done - n));
+                    bool ok = eng.forward_part(ids.data() + done, n, 0, L, nullptr, hb, err);
+                    busy += secs() - tb;
+                    if (std::getenv("STRATA_PIPE_TRACE")) std::fprintf(stderr, "pipe a: chunk at %d: start %.3f, %.1f ms\n", done, tb, (secs() - tb) * 1e3);
+                    const int32_t nn = n;
+                    ok = ok && wr(ffd, &nn, 4) && wr(ffd, hb, static_cast<size_t>(n) * HD * sizeof(float));
+                    if (!ok) { std::fprintf(stderr, "pipe a: %s\n", err.empty() ? "fifo write" : err.c_str()); return 1; }
+                    done += n;
+                }
+                const double tc = secs();
+                std::vector<uint8_t> blob;
+                if (!eng.export_state(0, L, blob, err)) { std::fprintf(stderr, "pipe a: %s\n", err.c_str()); return 1; }
+                const double te = secs();
+                const uint64_t sb = blob.size();
+                if (!wr(ffd, &sb, 8) || !wr(ffd, blob.data(), blob.size())) { std::fprintf(stderr, "pipe a: fifo write (state)\n"); return 1; }
+                std::printf("pipe a: %d tokens, layers [0, %d): card busy %.3f s, chunks sent at %.3f s; state %.1f MiB: export %.0f ms, send %.0f ms\n", P, L, busy, tc, sb / 1048576.0, (te - tc) * 1e3, (secs() - te) * 1e3);
+                cudaFreeHost(hb);
+                continue;
+            }
+            if (part == "b" && !eng.set_pipe_source(ffd, L, P, err)) { std::fprintf(stderr, "pipe b: %s\n", err.c_str()); return 1; }
+            std::vector<int> out;
+            double pf = 0, dg = 0;
+            if (use_mtp) {
+                SpecStats st;
+                if (!spec_generate_greedy(eng, mtp, ids.data(), P, o.gen, o.spec, out, st, err, !o.spec_eager)) { std::fprintf(stderr, "pipe %s: %s\n", part.c_str(), err.c_str()); return 1; }
+                pf = secs() - st.total_ms / 1000.0;
+                dg = st.total_ms / 1000.0;
+            } else {
+                eng.reset();
+                int cur = -1;
+                for (int done = 0; done < P;) {
+                    const int n = std::min(o.max_tokens, P - done);
+                    const bool last = done + n == P;
+                    if (!last) eng.hint_next(ids.data() + done + n, std::min(o.max_tokens, P - done - n));
+                    if (!eng.forward(ids.data() + done, n, last ? 1 : 0, nullptr, err, last ? &cur : nullptr)) { std::fprintf(stderr, "pipe %s: %s\n", part.c_str(), err.c_str()); return 1; }
+                    done += n;
+                }
+                pf = secs();
+                for (int g = 0; g < o.gen; ++g) {
+                    out.push_back(cur);
+                    int nxt = -1;
+                    if (g + 1 < o.gen && !eng.forward(&cur, 1, 1, nullptr, err, &nxt)) { std::fprintf(stderr, "pipe %s: %s\n", part.c_str(), err.c_str()); return 1; }
+                    cur = nxt;
+                }
+                dg = secs() - pf;
+            }
+            std::printf("pipe %s rep %d: prompt %d tokens %.3f s (%.1f tok/s)%s; %s decode %zu tokens %.2f s (%.2f tok/s); state import %.0f ms\nids:", part.c_str(), rep, P, pf, P / pf,
+                        use_mtp ? " incl. the drafter's read" : "", use_mtp ? "MTP" : "plain", out.size(), dg, (out.size() - 1) / std::max(1e-9, dg), eng.pipe_import_ms);
+            for (int t : out) std::printf(" %d", t);
+            std::printf("\n");
+            std::fflush(stdout);
+        }
+        return 0;
+    }
+#endif
     if (!o.ids_csv.empty() || !o.prompts.empty()) {
         std::vector<std::vector<int>> plist;
         if (!o.ids_csv.empty()) plist.push_back(parse_ids(o.ids_csv));
