@@ -859,8 +859,8 @@ int main(int argc, char** argv) {
         flo.load_experts = false;
         if (!F.model.load(f, flo, err)) { std::fprintf(stderr, "pipe front load: %s\n", err.c_str()); return 1; }
         if (!o.ple.empty()) {
-            strata::kernels::PleIoOptions io;
-            io.mode = strata::kernels::PleIo::Mmap;
+            strata::kernels::PleIoOptions io;   // memory-mapped (measured with it); STRATA_PIPE_FRONT_PLE_DIRECT=1: the direct reader of the main engine (no difference in the split-decode probe)
+            if (!std::getenv("STRATA_PIPE_FRONT_PLE_DIRECT")) io.mode = strata::kernels::PleIo::Mmap;
             if (!F.ple.open(o.ple, err, io)) { std::fprintf(stderr, "pipe front PLE: %s\n", err.c_str()); return 1; }
         }
         EngineOptions feo = eo;
@@ -988,12 +988,12 @@ int main(int argc, char** argv) {
         if (part == "a") ffd = ::open(o.pipe_fifo.c_str(), O_WRONLY);
         if (part == "b") ffd = ::open(o.pipe_fifo.c_str(), O_RDONLY);
         if (part == "one" && !front.eng) { std::fprintf(stderr, "--pipe-part one needs --pipe-front DEV\n"); return 2; }
-        if (part != "ref" && part != "one" && ffd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s\n", o.pipe_fifo.c_str()); return 1; }
+        if (part != "ref" && part != "one" && part != "split" && ffd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s\n", o.pipe_fifo.c_str()); return 1; }
         if (ffd >= 0) ::fcntl(ffd, F_SETPIPE_SZ, 1 << 20);
         int gfd = -1;   // the start signal of every repetition (b -> a), so that a does not run ahead while b still decodes
         if (part == "a") gfd = ::open((o.pipe_fifo + ".go").c_str(), O_RDONLY);
         if (part == "b") gfd = ::open((o.pipe_fifo + ".go").c_str(), O_WRONLY);
-        if (part != "ref" && part != "one" && gfd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s.go\n", o.pipe_fifo.c_str()); return 1; }
+        if (part != "ref" && part != "one" && part != "split" && gfd < 0) { std::fprintf(stderr, "pipe: cannot open the fifo %s.go\n", o.pipe_fifo.c_str()); return 1; }
         for (int rep = 0; rep < std::max(1, o.reps); ++rep) {
             char go = 1;
             if (part == "a" && ::read(gfd, &go, 1) != 1) return 0;
@@ -1033,6 +1033,48 @@ int main(int argc, char** argv) {
             }
             if (part == "b" && !eng.set_pipe_source(ffd, L, P, err)) { std::fprintf(stderr, "pipe b: %s\n", err.c_str()); return 1; }
             if (part == "one" && !(front.start(ids.data(), P, err) && eng.set_pipe_source(front.read_fd(), L, P, err))) { std::fprintf(stderr, "pipe one: %s\n", err.c_str()); return 1; }
+            if (part == "split") {   // plan item 4 probe: the prompt through the pipeline, then plain greedy decode through the split, token by token (card 0 layers [0, L), card 1 the rest + head)
+                if (!front.eng) { std::fprintf(stderr, "--pipe-part split needs --pipe-front DEV\n"); return 2; }
+                if (!(front.start(ids.data(), P, err) && eng.set_pipe_source(front.read_fd(), L, P, err))) { std::fprintf(stderr, "pipe split: %s\n", err.c_str()); return 1; }
+                eng.reset();
+                int cur = -1;
+                for (int done = 0; done < P;) {
+                    const int n = std::min(o.max_tokens, P - done);
+                    const bool last = done + n == P;
+                    if (!eng.forward(ids.data() + done, n, last ? 1 : 0, nullptr, err, last ? &cur : nullptr)) { std::fprintf(stderr, "pipe split: %s\n", err.c_str()); return 1; }
+                    done += n;
+                }
+                if (!front.join(err)) { std::fprintf(stderr, "pipe split: %s\n", err.c_str()); return 1; }
+                const double pf = secs();
+                static float* hs = nullptr;
+                if (!hs && cudaMallocHost(&hs, static_cast<size_t>(HD) * sizeof(float)) != cudaSuccess) { std::fprintf(stderr, "pipe split: host buffer\n"); return 1; }
+                std::vector<int> out;
+                double t_front = 0, t_back = 0;
+                const int NL = eng.n_layers();
+                for (int g = 0; g < o.gen; ++g) {
+                    out.push_back(cur);
+                    if (g + 1 >= o.gen) break;
+                    int nxt = -1;
+                    const double ta = secs();
+                    static const int mode = std::getenv("STRATA_SPLIT_MODE") ? std::atoi(std::getenv("STRATA_SPLIT_MODE")) : 0;   // 1: card 1 alone (same process), 2: card 0's part only + card 1 alone
+                    bool ok = true;
+                    if (mode != 1) { cudaSetDevice(front.dev); ok = front.eng->forward_part(&cur, 1, 0, L, nullptr, hs, err); }
+                    const double tb = secs();
+                    cudaSetDevice(o.device);
+                    if (mode == 0) ok = ok && eng.forward_part(&cur, 1, L, NL, hs, nullptr, err, &nxt);
+                    else ok = ok && eng.forward(&cur, 1, 1, nullptr, err, &nxt);
+                    t_front += tb - ta; t_back += secs() - tb;
+                    if (!ok) { std::fprintf(stderr, "pipe split: %s\n", err.c_str()); return 1; }
+                    cur = nxt;
+                }
+                const double dg = secs() - pf;
+                std::printf("pipe split rep %d: prompt %d tokens %.3f s; split plain decode %zu tokens %.2f s (%.2f tok/s; card 0 part %.2f ms/token, card 1 part %.2f ms/token)\nids:", rep, P, pf, out.size(), dg,
+                            (out.size() - 1) / std::max(1e-9, dg), 1e3 * t_front / std::max<size_t>(1, out.size() - 1), 1e3 * t_back / std::max<size_t>(1, out.size() - 1));
+                for (int t : out) std::printf(" %d", t);
+                std::printf("\n");
+                std::fflush(stdout);
+                continue;
+            }
             std::vector<int> out;
             double pf = 0, dg = 0;
             if (use_mtp) {
