@@ -174,12 +174,15 @@ cost (hyper-connection reads 26 %, GDN 18 %, router and shared expert 12 %, atte
 
 Gate per step: identical tokens, at least +3 % decode each, +10 % in total, or stop.
 
-### Item 4 - Ultra pack across both cards (accuracy, not speed) - needs the owner
+### Item 4 - Ultra pack across both cards (accuracy, not speed) 
 
 Ultra (28.1 GB; picks the original's next token 97.6 % against 96.8 % for Balanced, the pack's own numbers) does
 not fit one card. With the layer split from item 1 it would fit two, but then decode also crosses the split.
 
-1. **Blocked on disk:** 28 GB download, 0.5 GB free. Ask the owner what may be removed.
+1. **Disk: cleared 2026-12-10** (279 GB free). Download `Qwen4-35B-A3B-Ultra.strata` (28.08 GB) from
+   `strata-engine/Qwen4-35B-A3B-Strata` only after the probe in step 2 passes; check it against `SHA256SUMS.txt`.
+   The repository now also lists `-v3` packs (Balanced-v3 24.87 GB, Compact-v3 15.26 GB): not examined; read the
+   model card before choosing, since Balanced-v3 would not fit one card either.
 2. **Probe with Balanced first (no download):** decode through the split in one process on the graph path, one
    hop per verify round (the harness measured 53 tok/s against 89, but that was the eager path, a fifo and one
    hop per token). Gate: split decode at least 85 % of single-card decode. If not, stop: Ultra would run with
@@ -199,6 +202,6 @@ the other card (needs over 97 % agreement to pay, estimate), draft depth above 2
 | 2 | 1 Prompt pipeline in the server | prompts 1.3-1.9x (measured in the harness) | large |
 | 3 | 2 Replicas x slots | about 1.5-1.9x total tok/s at 4+ requests (estimate from one-card self-test) | medium |
 | 4 | 3 Decode fixed cost | +10 % or more single-stream decode (unknown until the probe) | medium to large |
-| 5 | 4 Ultra on two cards | accuracy; blocked on disk | medium |
+| 5 | 4 Ultra on two cards | accuracy; disk cleared | medium |
 
 Report after each item: the numbers against section 3, the token comparison, what was tried and dropped.
