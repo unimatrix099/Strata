@@ -363,9 +363,9 @@ int main(int argc, char** argv) {
 #endif
     if (o.version) { std::printf("strata-q4-lite %s\n", Q4LITE_VERSION); return 0; }
 #if defined(STRATA_USE_HIP)
-    if (o.features) { std::printf("features vision=1 mtp=1 loop=1 parallel=1 serve=1 version=%s\n", Q4LITE_VERSION); return 0; }
+    if (o.features) { std::printf("features vision=1 mtp=1 loop=1 parallel=1 serve=1 pipe=1 version=%s\n", Q4LITE_VERSION); return 0; }
 #else
-    if (o.features) { std::printf("features vision=1 mtp=1 loop=1 parallel=1 serve=1 dflash2=1 version=%s\n", Q4LITE_VERSION); return 0; }
+    if (o.features) { std::printf("features vision=1 mtp=1 loop=1 parallel=1 serve=1 dflash2=1 pipe=1 version=%s\n", Q4LITE_VERSION); return 0; }
 #endif
     if (o.mtp_q4_selftest) { std::string rep; const bool ok = mtp_q4_selftest(o.device, rep); std::printf("%smtp-q4-selftest: %s\n", rep.c_str(), ok ? "PASS" : "FAIL"); return ok ? 0 : 1; }
     if (!o.encode_image.empty()) return encode_image_mode(o);
@@ -892,6 +892,9 @@ int main(int argc, char** argv) {
         sc.max_ctx = o.max_ctx;
         sc.loop_passes = eo.loop_passes;
         sc.chunk = o.max_tokens;
+#if !defined(_WIN32)
+        if (front.eng) { sc.front = &front; sc.pipe_min = o.pipe_min; }
+#endif
         sc.layers = model.cfg.n_layers;
         sc.vocab = V;
         sc.vram_ranks = model.experts_vram / std::max(1, model.cfg.n_layers);   // per layer on average (Mode A: all 256)
@@ -904,6 +907,9 @@ int main(int argc, char** argv) {
             char xb[160];
             std::snprintf(xb, sizeof xb, " vram_experts=%d host_experts=%d embed_host=%d", model.experts_vram, model.experts_host, model.h_embed ? 1 : 0);
             sc.extra_info = xb;
+#if !defined(_WIN32)
+            if (front.eng) sc.extra_info += " pipe_front=" + std::to_string(front.dev) + " pipe_split=" + std::to_string(front.L) + " pipe_min=" + std::to_string(o.pipe_min);
+#endif
         }
         if (!o.eos_csv.empty()) sc.eos = parse_ids(o.eos_csv);
         sc.model_base = o.model;

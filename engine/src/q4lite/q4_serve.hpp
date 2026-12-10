@@ -23,6 +23,7 @@
 #include "q4_dflash2_bw.hpp"
 #include "q4_engine.hpp"
 #include "q4_mtp.hpp"
+#include "q4_pipe.hpp"
 #include "q4_vision.hpp"
 
 #include <algorithm>
@@ -64,6 +65,10 @@ struct ServeCfg {
     int slots = 1;                                    // --parallel N: batch slots (q4_serve_batch.hpp); 1 = the single-request loop below
     LookupCfg lookup;                                 // host draft sources (--lookup / --num-draft); off by default
     Q4Vision* vision = nullptr;                       // --vision: the picture reader (header checked, weights on the card at the first picture); null = pictures are off (ERR image)
+#if !defined(_WIN32)
+    PipeFront* front = nullptr;                       // --pipe-front: the layer pipeline's other card (q4_pipe.hpp); null = off
+#endif
+    int pipe_min = 2048;                              // --pipe-min: a prompt whose new part has at least this many tokens goes through the pipeline
 };
 
 namespace serve_detail {
@@ -374,6 +379,8 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
     bool res_bypass = false;   // the Loop mode the resident state was built in (a request of the other mode reads its prompt again)
     std::vector<int> tok;      // the tokens of the resident state (the last request's prompt and what it generated)
     int fed = 0;               // positions of tok whose KV / state is resident (== E.pos() when valid)
+    int front_pos = -1;        // --pipe-front: the front card holds the state of layers [0, L) at this position, for the tokens front_tok (-1 = nothing usable)
+    std::vector<int> front_tok;
     std::vector<float> lg;
     std::vector<int> cnt;
     if (spec && cfg.lookup.enabled()) {
@@ -443,6 +450,34 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
         tok.assign(q.ids.begin(), q.ids.end());
         if (start > 0) proto("RESUME %d", start);
 
+        // ---- the two-card layer pipeline (--pipe-front): a long new part of the prompt runs layers [0, L) on the front card, chunk by chunk, while this card runs the rest
+        // (E.forward reads the front's streams, q4_pipe.hpp).  When the new part starts mid-conversation and the front is behind (this card decoded the last answer), the front
+        // first gets this card's state of layers [0, L) at `start` and the K / V cells it lacks; it never reads the generated tokens again (decode and prompt chunks round
+        // differently, so that would not give the same bytes).
+        bool piped = false;
+#if !defined(_WIN32)
+        if (cfg.front && !mm_req && !df2_dev && cfg.loop_passes < 2 && T0 - start >= cfg.pipe_min) {
+            std::vector<uint8_t> sync;
+            int sync_from = 0;
+            bool okp = true;
+            if (start > 0) {
+                const bool same = front_pos > 0 && front_pos <= start && static_cast<int>(front_tok.size()) >= front_pos && std::equal(front_tok.begin(), front_tok.begin() + front_pos, q.ids.begin());
+                if (!(same && front_pos == start)) {
+                    sync_from = same ? front_pos : 0;
+                    okp = E.export_state(0, cfg.front->L, sync, err, 3, sync_from);
+                }
+            }
+            front_pos = -1;   // until the pass has ended
+            okp = okp && cfg.front->start(q.ids.data(), start, T0, std::move(sync), sync_from, err) && E.set_pipe_source(cfg.front->read_fd(), cfg.front->L, T0 - start, err);
+            if (!okp) {
+                std::fprintf(stderr, "q4-lite: pipeline off for this prompt: %s\n", err.c_str());
+                err.clear();
+                E.clear_pipe_source();
+                cfg.front->abort();
+            } else piped = true;
+        }
+#endif
+
         // ---- prefill, in chunks
         const double t0 = mm_req ? t_pic0 : now_s();   // the prompt time of a picture request includes encoding the pictures
         // STRATA_HALO_Q4 (Strix Halo): a greedy request without penalties takes its tokens from the device argmax (the first index of the maximum, as pick) and the device's finite check
@@ -483,6 +518,22 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
             proto("PP %d %d %.0f %.1f", done, T0, ms, (done - start) / std::max(1e-9, ms / 1000.0));
             if (!last && in.stop.load()) { cancelled = true; break; }
         }
+#if !defined(_WIN32)
+        if (piped) {
+            if (cancelled) {   // the front is stopped mid-prompt; this card's state of layers [0, L) was never taken over: nothing resident is reusable
+                E.clear_pipe_source();
+                cfg.front->abort();
+                tok.clear();
+                fed = 0;
+            } else if (!cfg.front->join(err)) {
+                proto("ERR forward: %s", err.c_str());
+                return 1;
+            } else {
+                front_pos = T0;
+                front_tok.assign(q.ids.begin(), q.ids.begin() + T0);
+            }
+        }
+#endif
         const double prompt_ms = (now_s() - t0) * 1000.0;
         if (cancelled) {
             proto("STAT prefetch_hit=0 h2d_mb_per_tok=0 ssd_mb_per_tok=0 decode_tps=0 prefill_tps=%.1f", (fed - start) / std::max(1e-9, prompt_ms / 1000.0));

@@ -38,20 +38,27 @@ public:
     // the read end for Q4Engine::set_pipe_source (valid until the next abort())
     int read_fd() const { return rfd_; }
 
-    // start the front pass over ids[0 .. P) from an empty state on the worker thread
-    bool start(const int* ids, int P, std::string& err) {
+    // start the front pass over ids[from .. to) on the worker thread.  from == 0: from an empty state.  from > 0: the front continues at position from; when sync is
+    // not empty it first takes that state (Q4Engine::export_state(0, L, sync, err, 3, sync_from) of the main engine at position from: the K / V cells of [sync_from, from)
+    // and the rest of the state of layers [0, L)); when it is empty the front must already be at from (the previous pass ended there).
+    bool start(const int* ids, int from, int to, std::vector<uint8_t>&& sync, int sync_from, std::string& err) {
         if (th_.joinable()) { err = "pipe front: a pass is still running"; return false; }
         if (!eng || dev < 0 || L < 1) { err = "pipe front: not set up"; return false; }
+        if (from < 0 || to <= from) { err = "pipe front: empty range"; return false; }
         if (rfd_ < 0 && !open_fds(err)) return false;
         if (!hb_) {   // pinned host memory is usable from every card; allocated with the caller's current device (which stays as it is)
             if (cudaMallocHost(&hb_, static_cast<size_t>(chunk) * eng->streams_width() * sizeof(float)) != cudaSuccess) { err = "pipe front: host buffer"; return false; }
         }
-        ids_.assign(ids, ids + P);
+        ids_.assign(ids, ids + to);
+        from_ = from;
+        sync_ = std::move(sync);
+        sync_from_ = sync_from;
         ok_ = true;
         terr_.clear();
         th_ = std::thread([this] { run(); });
         return true;
     }
+    bool start(const int* ids, int P, std::string& err) { return start(ids, 0, P, {}, 0, err); }
 
     // wait for the pass (after the main engine has read everything); false = the front failed (its error in err)
     bool join(std::string& err) {
@@ -72,6 +79,8 @@ private:
     float* hb_ = nullptr;
     std::thread th_;
     std::vector<int> ids_;
+    int from_ = 0, sync_from_ = 0;
+    std::vector<uint8_t> sync_;
     bool ok_ = true;
     std::string terr_;
 
@@ -101,11 +110,17 @@ private:
         cudaSetDevice(dev);
         Q4Engine& E = *eng;
         const int P = static_cast<int>(ids_.size()), HD = E.streams_width();
-        E.reset();
-        busy_s = 0;
-        std::vector<uint8_t> kvd;
         bool ok = true;
-        for (int done = 0; ok && done < P;) {
+        busy_s = 0;
+        if (from_ == 0) E.reset();
+        else if (!sync_.empty()) {   // no reset: the K / V cells of [0, sync_from) the front already holds stay
+            E.set_sequence(from_, from_ >= 2 ? ids_[from_ - 2] : -1, ids_[from_ - 1]);
+            ok = E.import_state(0, L, sync_.data(), sync_.size(), err, 3, sync_from_);
+            sync_.clear();
+            sync_.shrink_to_fit();
+        } else if (E.pos() != from_) { ok = false; err = "front at position " + std::to_string(E.pos()) + ", pass starts at " + std::to_string(from_); }
+        std::vector<uint8_t> kvd;
+        for (int done = from_; ok && done < P;) {
             const int n = std::min(chunk, P - done);
             const double tb = secs();
             if (done + n < P) E.hint_next(ids_.data() + done + n, std::min(chunk, P - done - n));

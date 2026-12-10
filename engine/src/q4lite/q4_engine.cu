@@ -2328,6 +2328,16 @@ bool Q4Engine::set_pipe_source(int fd, int split, long tokens, std::string& err)
     return true;
 }
 
+void Q4Engine::set_sequence(int pos, int ctx0, int ctx1) {
+    Impl& I = *p_;
+    pos_ = pos;
+    I.ids_hist.clear();
+    if (ctx0 >= 0) I.ple_ctx[0] = ctx0;   // < 0: keep (after reset(): the start-of-text context)
+    if (ctx1 >= 0) I.ple_ctx[1] = ctx1;
+    I.pre_valid = false;
+    I.hint.clear();
+    I.gdn_pos_dirty = true;
+}
 void Q4Engine::clear_pipe_source() { p_->pipe_fd = -1; p_->pipe_left = 0; }
 bool Q4Engine::pipe_pending() const { return p_->pipe_fd >= 0 && p_->pipe_left > 0; }
 

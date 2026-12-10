@@ -97,6 +97,11 @@ def engine_reads_pictures(exe: str | None, cfg: dict | None = None) -> bool:
     return str((features(exe, cfg) or {}).get("vision")) == "1"
 
 
+def engine_runs_pipe(exe: str | None, cfg: dict | None = None) -> bool:
+    """The standalone engine runs the two-card layer pipeline of prompts (`--features`: pipe=1).  An older engine and one that cannot be asked: False (the flags are dropped with the usual line)."""
+    return str((features(_resolve_exe_path(exe, cfg), cfg) or {}).get("pipe")) == "1"
+
+
 def _resolve_exe_path(exe: str | None, cfg: dict | None = None) -> str | None:
     cand = exe or (cfg or {}).get("exe")
     if not cand:
@@ -587,6 +592,7 @@ def strata_engine_args(cfg: dict, exe: str | None = None, *, announce: bool = Tr
     pictures_ok = bool(wants_pictures and qwen4_family.vision_ready(build, cfg.get("backend")) and engine_reads_pictures(exe, cfg))
     if wants_pictures and not pictures_ok and announce:
         print(f"[strata] {NO_IMAGES_NOTE}", flush=True)                 # the model loads and answers text: one line, never a refused start
+    pipe_cap = any(f in args for f in qwen4_family.STRATA_PIPE_FLAGS) and engine_runs_pipe(exe, cfg)      # asked only when the config names a pipeline flag
     df2_cap = engine_reads_dflash2(exe, cfg) if str(cfg.get("backend") or "cuda").lower() in ("cuda", "sycl") else False
     known = {k: v for k, v in qwen4_family.STRATA_SERVE_FLAGS.items()
              if k not in qwen4_family.STRATA_SERVE_GATED
@@ -595,7 +601,8 @@ def strata_engine_args(cfg: dict, exe: str | None = None, *, announce: bool = Tr
              or (k == qwen4_family.VISION_RESERVE_FLAG and pictures_ok and str(cfg.get("backend") or "cuda").lower() == "cuda" and qwen4_family.engine_has("vision"))      # the person's own value; CUDA only (a Mac never gets it)
              or (k == qwen4_family.STRATA_KV_FLAG and qwen4_family.strata_kv_flag_ready() and qwen4_family.kv_flag_wanted(cfg.get("backend")))      # --kv only when the host takes it and this is not a Mac (Metal ignores it)
              or (k in qwen4_family.STRATA_VISION_FLAGS and pictures_ok)
-             or (k in qwen4_family.STRATA_DFLASH2_FLAGS and df2_cap is True)}      # --vision FILE only when the table says so AND the engine says vision=1 to `--features` (an older engine exits 2: no pictures, never a failed start)
+             or (k in qwen4_family.STRATA_DFLASH2_FLAGS and df2_cap is True)
+             or (k in qwen4_family.STRATA_PIPE_FLAGS and pipe_cap)}      # --vision FILE only when the table says so AND the engine says vision=1 to `--features` (an older engine exits 2: no pictures, never a failed start)
     if str(cfg.get("backend") or "").lower() == "sycl":                  # Intel Arc: the .strata port takes none of the flags it lacks (qwen4_family.INTEL_TIER_WITHHELD_FLAGS)
         known = {k: v for k, v in known.items() if k not in qwen4_family.INTEL_TIER_WITHHELD_FLAGS}
     while i < len(args):

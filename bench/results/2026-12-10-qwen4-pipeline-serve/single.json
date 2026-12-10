@@ -1,0 +1,54 @@
+{
+ "text": {
+  "pf4k-0": "\n---\nThe file contains 234 identically structured records, each consisting of a sequential record number followed by the same eight-word sequence (\"alpha beta gamma delta epsilon zeta eta theta\"), with no variation in content whatsoever.",
+  "pf4k-1": "\n---\nThe file contains 234 records (record000001 through record000234) under the identifier \"pf 4000 1,\" and every single record has the identical content: \"",
+  "pf16k-0": "\n---\nThe file contains 940 identical records (record000001 through record000940), each listing the eight words \"alpha beta gamma delta epsilon zeta eta theta\" in the same order, preceded",
+  "pf16k-1": "\n---\nThe file contains 940 identical records (record000001 through record000940), each listing the eight Greek letters alpha, beta, gamma, delta, epsilon, zeta, eta, and",
+  "pf32k-0": "\n---\nThe file contains 1,881 sequentially numbered records (record000001 through record001881), each carrying the identical payload \"alpha beta gamma delta epsilon zeta eta theta,\" preceded by a",
+  "pf32k-1": "\n---\nThe file contains 1,881 identical records, each listing the same eight Greek-letter tokens (alpha, beta, gamma, delta, epsilon, zeta, eta, theta) under a header indicating a 32,0",
+  "turn1": "\n---\nBased on the document, the three most important numbers depend on whether you are looking at **performance**, **hardware requirements**, or **network configuration**.\n\nHere are the three most critical numbers for each category:\n\n**1. Performance & Hardware (The \"Can I run it?\" numbers)**\n*   **64 GB (RAM):** This is the most critical hardware constraint. The document repeatedly cites a **64 GB** system (specifically with an RTX 5070) as the baseline for the recommended \"Q2_0\" and \"IQ2_XS\" models. It notes that with 48 GB, only specific models fit, and 32 GB requires the \"Coder\" model.\n*   **~87 tokens/s (Output Speed):** This",
+  "turn2": "\n---\nThe two documents are **companion technical reference pages** for the same software project (Strata), each covering a different hardware backend:\n\n| | **Document 1** | **Document 2** |\n|---|---|---|\n| **Focus** | NVIDIA (CUDA) engine & server | AMD Radeon (HIP) engine |\n| **Shared elements** | Same engine, same `strata-<model>.json` config, same `strata launch` / `setup.sh` tooling, same model families (Qwen3.8-Flash-Next, Coder, Swift 1.5, etc.), same server API (`/v1/chat/completions`), same memory modes (`--kv`, `--mmap-experts`, `",
+  "turn3": "\n---\n- **Strata is a unified engine** that runs large Mixture-of-Experts language models (Qwen3.8-Flash-Next family and variants like Coder, Swift 1.5, Unsloth UD-Q4_K_XL) across NVIDIA (CUDA), AMD (HIP), and Intel Arc GPUs, exposing an OpenAI-compatible HTTP API at `http://127.0.0.1:8080/v1` and configurable through a shared `strata-<model>.json` file, `strata launch` CLI, or desktop app.\n\n- **Performance depends heavily on how many model experts fit in GPU VRAM versus system RAM**, with the engine using an adaptive expert cache, speculative decoding (MTP), and multiple memory modes (`",
+  "decode-a": "\n---\n```python\nfrom collections import OrderedDict\n\n\nclass LRUCache:\n    \"\"\"A Least Recently Used (LRU) cache that evicts the least recently\n    used item when the cache exceeds its capacity.\n\n    Uses an OrderedDict to maintain insertion/access order, allowing O(1)\n    time complexity for both get and put operations.\n\n    Attributes:\n        capacity (int): The maximum number of items the cache can hold.\n\n    Raises:\n        ValueError: If capacity is not a positive integer.\n\n    Example:\n        >>> cache = LRUCache(capacity=2)\n        >>> cache.put(1, 'a')\n        >>> cache.put(2, 'b')\n        >>> cache.get(1)\n        'a'\n        >>> cache.put(3, 'c')  # evicts key 2\n        >>> cache.get(2)\n        None\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"Initialize the LRU cache with a given capacity.\n\n        Args:\n            capacity: The maximum number of items the cache can hold.\n                      Must be a positive integer.\n\n        Raises:\n            ValueError: If capacity is less than",
+  "decode-b": "\n---\nA refrigerator is basically a heat-moving machine. It doesn't actually make cold \u2014 it takes heat *out* of your food and dumps it somewhere else. Here's how that trick works.\n\nInside the fridge runs a loop of special fluid called refrigerant. This liquid has a cool superpower: it boils and turns into gas at a very low temperature, and when it does, it absorbs heat from everything around it. That's the same reason sweat cools your skin as it evaporates.\n\nSo the refrigerant flows through coils inside your freezer and fridge. As it boils from liquid to gas, it sucks heat right out of your milk, leftovers, and veggies. That's what makes the inside cold.\n\nNow the refrigerant is a gas full of absorbed heat, so it needs to get rid of that heat before it can do the job again. This is where the coils on the *back* or bottom of the fridge come in. A compressor squeezes the gas tightly, which makes it really hot (think of how a bike pump gets warm when you use it). The hot, compressed gas then flows through those back coils, where it releases its heat into your kitchen air and condenses back into a liquid. A fan often helps blow that warm air"
+ },
+ "prompt_ms": {
+  "pf4k-0": 1962.7,
+  "pf4k-1": 1911.1,
+  "pf16k-0": 7981.4,
+  "pf16k-1": 7964.4,
+  "pf32k-0": 16357.4,
+  "pf32k-1": 16401.4,
+  "turn1": 5153.6,
+  "turn2": 4078.0,
+  "turn3": 4166.1,
+  "decode-a": 102.0,
+  "decode-b": 95.9
+ },
+ "tps": {
+  "pf4k-0": 116.4,
+  "pf4k-1": 137.3,
+  "pf16k-0": 130.0,
+  "pf16k-1": 150.2,
+  "pf32k-0": 116.0,
+  "pf32k-1": 116.9,
+  "turn1": 120.8,
+  "turn2": 121.6,
+  "turn3": 122.6,
+  "decode-a": 136.1,
+  "decode-b": 109.6
+ },
+ "prompt_n": {
+  "pf4k-0": 4487,
+  "pf4k-1": 4487,
+  "pf16k-0": 17902,
+  "pf16k-1": 17902,
+  "pf32k-0": 35781,
+  "pf32k-1": 35781,
+  "turn1": 8016,
+  "turn2": 8195,
+  "turn3": 8113,
+  "decode-a": 43,
+  "decode-b": 45
+ }
+}
