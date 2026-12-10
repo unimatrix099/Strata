@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -101,6 +102,22 @@ inline int par_selftest(Q4Engine& E, const std::vector<std::vector<int>>& plist,
                 size_t d = 0;
                 while (d < solo[i].size() && d < bat[i].size() && solo[i][d] == bat[i][d]) ++d;
                 std::printf("  prompt %zu: DIFFERENT, first difference at token %zu (alone %d, batch %d)\n", g0 + i, d, d < solo[i].size() ? solo[i][d] : -1, d < bat[i].size() ? bat[i][d] : -1);
+                if (std::getenv("STRATA_DIVERGE_PROBE") && d > 0 && d < solo[i].size() && d < bat[i].size()) {   // the lone run's logits at token d: top-2 gap
+                    E.select_slot(0);
+                    int am = -1;
+                    std::vector<float> lg;
+                    bool ok = slot_prefill(E, grp[i], chunk, &am, err);
+                    for (size_t t = 0; ok && t + 1 < d; ++t) ok = E.forward(&solo[i][t], 1, 0, nullptr, err);
+                    ok = ok && E.forward(&solo[i][d - 1], 1, 1, &lg, err, &am);
+                    if (ok) {
+                        const int V = E.vocab();
+                        const float* r = lg.data() + (lg.size() - V);
+                        const float la = r[solo[i][d]], lb = r[bat[i][d]];
+                        int n_above = 0;
+                        for (int v = 0; v < V; ++v) n_above += r[v] > lb ? 1 : 0;
+                        std::printf("    probe (lone history): logit alone-token %.5f, batch-token %.5f, gap %.5f, batch token rank %d\n", la, lb, la - lb, n_above + 1);
+                    } else std::printf("    probe: %s\n", err.c_str());
+                }
             }
         }
         std::printf("group %zu..%zu (%zu slots): %d / %zu identical to the lone run; batch decode %.2f s (%.1f tok/s aggregate)\n", g0, g1 - 1, grp.size(), same, grp.size(), bs,

@@ -1127,6 +1127,42 @@ int main(int argc, char** argv) {
                 for (int t : sout) std::printf(" %d", t);
                 std::printf("\n");
             }
+            // STRATA_DIVERGE_PROBE=1: at the first difference d, the logits of position d on the plain history: (1) one-token decode steps (the plain path),
+            // (2) a 3-row verify window [out[d-1], out[d], spec[d]] on the same history (the arithmetic of the spec path's window). Prints the top-2 gap of each.
+            if (!same && first_diff > 0 && first_diff < out.size() && std::getenv("STRATA_DIVERGE_PROBE")) {
+                const int V = eng.vocab();
+                auto replay = [&](size_t upto) -> bool {   // prompt + out[0 .. upto) fed, plain path
+                    eng.reset();
+                    size_t dn = 0;
+                    while (dn < ids.size()) {
+                        const int n = static_cast<int>(std::min<size_t>(o.max_tokens, ids.size() - dn));
+                        if (!eng.forward(ids.data() + dn, n, 0, nullptr, err)) return false;
+                        dn += n;
+                    }
+                    for (size_t g = 0; g < upto; ++g) if (!eng.forward(&out[g], 1, 0, nullptr, err)) return false;
+                    return true;
+                };
+                auto show = [&](const char* what, const float* lg) {
+                    int ti[4]; float tv[4]; float lse;
+                    topk_row(lg, V, 4, ti, tv, lse);
+                    std::printf("  probe %s: top %d %.5f | %d %.5f | %d %.5f; gap1-2 %.5f; p1 %.4f p2 %.4f\n", what, ti[0], tv[0], ti[1], tv[1], ti[2], tv[2], tv[0] - tv[1],
+                                std::exp(tv[0] - lse), std::exp(tv[1] - lse));
+                };
+                std::vector<float> lg;
+                const size_t d = first_diff;
+                if (replay(d - 1)) {
+                    int am = -1;
+                    if (eng.forward(&out[d - 1], 1, 1, &lg, err, &am)) show("plain step", lg.data() + (lg.size() - V));
+                    if (replay(d - 1)) {
+                        const int win[3] = {out[d - 1], out[d], sout[d]};
+                        std::vector<float> wl;
+                        int wam[3] = {-1, -1, -1};
+                        if (eng.forward_spec_logits(win, 3, &wl, wam, err) && wl.size() >= static_cast<size_t>(V)) { show("3-row window row 0", wl.data()); eng.spec_commit(1, err); }
+                        else std::printf("  probe window: %s\n", err.c_str());
+                    }
+                } else std::printf("  probe: %s\n", err.c_str());
+                std::fflush(stdout);
+            }
             ++n_run;
             n_same += same;
             sum_plain_ms += dg * 1000.0;
