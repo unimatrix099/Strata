@@ -1882,6 +1882,7 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
             cudaGraph_t g = nullptr;
             cudaError_t e = cudaStreamEndCapture(s, &g);
             if (!bok || e != cudaSuccess) { if (g) cudaGraphDestroy(g); if (e != cudaSuccess) err = std::string("window graph end: ") + cudaGetErrorString(e); return false; }
+            if (std::getenv("STRATA_GRAPH_NODES")) { size_t nn = 0; cudaGraphGetNodes(g, nullptr, &nn); std::fprintf(stderr, "q4lite: window graph N=%d: %zu nodes\n", N, nn); }   // diagnostic (plan item 3)
             e = cudaGraphInstantiate(&ge, g, 0);
             cudaGraphDestroy(g);
             if (e != cudaSuccess) { err = std::string("window graph instantiate: ") + cudaGetErrorString(e); return false; }

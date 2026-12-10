@@ -99,6 +99,9 @@ Rdna23DeviceConfig rdna23_check_device(int dev) {
                     cfg.active = true;
                     cfg.is_rdna3 = true;
                 }
+            } else if (arch_1100 && (p.multiProcessorCount == 48 || p.multiProcessorCount == 96) && p.totalGlobalMem >= (22ull << 30) && p.totalGlobalMem <= (26ull << 30) && env_is_one("STRATA_RDNA23_XTX")) {
+                cfg.active = true;   // RX 7900 XTX (same chip family, 96 CUs, 24 GB): only with the explicit test switch STRATA_RDNA23_XTX=1 (not measured as a default)
+                cfg.is_rdna3 = true;
             } else if (arch_1031 && (p.multiProcessorCount == 20 || p.multiProcessorCount == 40) &&
                        p.totalGlobalMem >= (10ull << 30) && p.totalGlobalMem <= (14ull << 30)) {
                 bool id_ok = std::strstr(p.name, "6700 XT") != nullptr;
