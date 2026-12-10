@@ -18,7 +18,8 @@ Everything marked "measured" was run on this machine; everything marked "estimat
 4. **Write down every attempt**, including the ones that failed, in `bench/results/<date>-<topic>/README.md`.
 5. Commit as `unimatrix099 <unimatrix099@github.com>`. Push with `git push fork <branch>`; in this worktree
    `origin` is upstream and must not be pushed to. Do not merge into `main` and do not install into production
-   (`/workspace/Strata`) without the owner's OK.
+   (`/workspace/Strata`): **the owner decides that after seeing the results** (decision of 2026-12-10). Work
+   on the branch only, and end with the results report described in section 6 so that decision can be made.
 
 ## 2. Machine, code, build
 
@@ -33,8 +34,15 @@ Everything marked "measured" was run on this machine; everything marked "estimat
   Tokenizer: `/workspace/Strata/Strata-data/packs/qwen4-35b-a3b-balanced/tokenizer`.
 - Server: `cd terminal && /workspace/Strata/.venv/bin/python serve/server.py --engine strata --config X.json --port P`.
   Example configs: `bench/results/2026-12-09-qwen4-35b-a3b-vs-flash-next/qwen4-balanced*.json`.
-- **Disk is full** (about 0.5 GB free on /workspace). Do not download anything large. Do not delete
+- **Disk:** 279 GB free on /workspace since 2026-12-10 (the owner cleared space). Do not delete
   `/workspace/Avalon/avalon-models` or anything else of the owner's without asking.
+- **Hugging Face is flaky from this machine:** on 2026-12-10 one of two requests failed to connect and the next
+  one worked. Make large downloads resumable (`curl -C -` or `hf download`), retry on failure, and check the
+  file against the repository's `SHA256SUMS.txt` before using it.
+- **New `-v3` packs upstream** (seen 2026-12-10 in `strata-engine/Qwen4-35B-A3B-Strata`): Balanced-v3 24.87 GB,
+  Compact-v3 15.26 GB. Not examined. All numbers in this plan are for the original Balanced pack (22.64 GB); keep
+  using it as the baseline. Read the model card before touching v3; Balanced-v3 does not fit one card, so it
+  belongs with item 4.
 - Stop engines by PID. `pkill -f` kills your own shell here.
 - The PLE table is not locked in RAM in this container (RLIMIT_MEMLOCK); the engine says so at start. Ignore it.
 
@@ -205,3 +213,9 @@ the other card (needs over 97 % agreement to pay, estimate), draft depth above 2
 | 5 | 4 Ultra on two cards | accuracy; disk cleared | medium |
 
 Report after each item: the numbers against section 3, the token comparison, what was tried and dropped.
+
+**Final report for the production decision.** When the items are done or stopped at their gates, write one
+summary in `bench/results/<date>-qwen4-two-card-summary/README.md`: per item, before and after numbers on the
+section 3 protocol, whether tokens are identical to the reference (and if not, exactly where and why), the flag
+or config key that turns it on, and anything that would change behaviour of the Qwen3.8 production setup. The
+owner reads that and then decides on merging into `main` and installing. Do neither before.
