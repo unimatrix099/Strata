@@ -3,6 +3,12 @@
 Written 2026-12-10 for an agent that will build it. Read all of it before starting.
 Everything marked "measured" was run on this machine; everything marked "estimate" was not.
 
+## Status (2026-12-10, built)
+
+Item 0 done (near-ties). Item 1 passed and is in the engine and the server (off by default). Item 2 missed its gate
+(1.27x). Items 3 and 4 stopped at their probes. Results and the numbers for the production decision:
+`bench/results/2026-12-10-qwen4-two-card-summary/README.md`.
+
 ## 1. Goal and rules
 
 **Goal:** make Qwen4-35B-A3B (Balanced pack) faster on this machine by using both cards, without changing its answers.
