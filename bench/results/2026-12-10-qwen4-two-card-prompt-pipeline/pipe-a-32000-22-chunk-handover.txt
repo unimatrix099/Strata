@@ -1,0 +1,4 @@
+experts: 9397 in VRAM (16.97 GiB), 843 in pinned host memory (1.23 GiB), ranked by STRP profile; card free before 19.97 GiB (elastic)
+pipe a: 32000 tokens, layers [0, 22): card busy 7.965 s, chunks sent at 14.652 s; state 55.4 MiB: export 76 ms, send 99 ms
+pipe a: 32000 tokens, layers [0, 22): card busy 7.490 s, chunks sent at 8.300 s; state 55.4 MiB: export 75 ms, send 51 ms
+drive reads of experts: 0 (every expert was in VRAM or pinned RAM)

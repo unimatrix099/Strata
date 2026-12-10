@@ -946,6 +946,7 @@ int main(int argc, char** argv) {
                 if (cudaMallocHost(&hb, static_cast<size_t>(o.max_tokens) * HD * sizeof(float)) != cudaSuccess) { std::fprintf(stderr, "pipe: host buffer\n"); return 1; }
                 eng.reset();
                 double busy = 0;
+                std::vector<uint8_t> kvd;
                 for (int done = 0; done < P;) {
                     const int n = std::min(o.max_tokens, P - done);
                     const double tb = secs();
@@ -954,13 +955,16 @@ int main(int argc, char** argv) {
                     busy += secs() - tb;
                     if (std::getenv("STRATA_PIPE_TRACE")) std::fprintf(stderr, "pipe a: chunk at %d: start %.3f, %.1f ms\n", done, tb, (secs() - tb) * 1e3);
                     const int32_t nn = n;
-                    ok = ok && wr(ffd, &nn, 4) && wr(ffd, hb, static_cast<size_t>(n) * HD * sizeof(float));
+                    kvd.clear();
+                    ok = ok && eng.export_state(0, L, kvd, err, 1, done);   // the K / V cells of this chunk go with it
+                    const uint64_t kb = kvd.size();
+                    ok = ok && wr(ffd, &nn, 4) && wr(ffd, hb, static_cast<size_t>(n) * HD * sizeof(float)) && wr(ffd, &kb, 8) && wr(ffd, kvd.data(), kvd.size());
                     if (!ok) { std::fprintf(stderr, "pipe a: %s\n", err.empty() ? "fifo write" : err.c_str()); return 1; }
                     done += n;
                 }
                 const double tc = secs();
                 std::vector<uint8_t> blob;
-                if (!eng.export_state(0, L, blob, err)) { std::fprintf(stderr, "pipe a: %s\n", err.c_str()); return 1; }
+                if (!eng.export_state(0, L, blob, err, 2)) { std::fprintf(stderr, "pipe a: %s\n", err.c_str()); return 1; }
                 const double te = secs();
                 const uint64_t sb = blob.size();
                 if (!wr(ffd, &sb, 8) || !wr(ffd, blob.data(), blob.size())) { std::fprintf(stderr, "pipe a: fifo write (state)\n"); return 1; }

@@ -46,3 +46,36 @@ against 89 tok/s on one card. Decode stays on one card.
 - Both processes load the whole pack; card 0 needs only layers [0, L).
 - The hand-over can shrink: send the KV cells of finished chunks while the pipeline runs, pinned buffers, no fifo.
 - First (cold) run is slower on both sides (kernel warm-up); numbers above are the second run.
+
+## Second pass (same day): hand-over with the chunks, chunk size, decode on two cards
+
+**Hand-over.** The K / V cells of a chunk in layers [0, L) now travel with that chunk; only the small rest (GDN state,
+indexer state, PLE history: 38-55 MiB) goes at the end. Warm runs, L = 22, tokens identical to one card in all three:
+
+| prompt | one card | two cards before | two cards now | gain |
+|---|---|---|---|---|
+| 4,096 | 1.68 s | 1.25 s | 1.26, 1.27 s | 1.33x |
+| 16,384 | 7.31 s | 4.35 s | 4.31, 4.34 s | 1.69x |
+| 32,000 | 15.67 s | 8.83 s | 8.43, 8.46 s | 1.86x |
+
+(two runs each; only the 32K prompt gained from the change, the other two are within run-to-run spread)
+
+Both stages are now about equally busy (16K: card 0 3.70 s, the whole prompt 4.31 s), so this is close to what two
+stages can give: N chunks take about (N + 1) half-steps.
+
+**Chunk size.** 1024 stays the best for both. 4K prompt: 512-token chunks 1.98 s on one card / 1.31 s on two;
+2048-token chunks 1.74 s / 1.56 s. 16K prompt with 2048-token chunks: 9.44 s / 4.70 s.
+
+**Decode on two cards, one stream.** Measured on the 4K prompt (400 tokens): draft acceptance 0.66-0.69 at step 1,
+0.44-0.46 at step 2, 0.25 at step 3; a verify round costs 13.8 / 15.6 / 20.2 ms for 2 / 3 / 4 rows, the drafter 2.2 / 3.6 /
+4.9 ms. K = 2: 104 tok/s, K = 3: 81 tok/s. A second card that checks the drafter's second choice can add at most
+about 0.2 tokens per round (+10 %) and has to replay the accepted tokens it did not see (about 1.8 ms per row): no net
+gain. Not built.
+
+**Decode on two cards, several requests.** Two replicas: 95 tok/s with 1 request, 176-210 with 2, 191-213 with 4,
+207-211 with 8. The server leaves `--parallel` out for Qwen4 ("the engine does not take --parallel"), so each card
+runs one request at a time and the total stops at about 210 tok/s.
+
+**Seen on the way (stock path, not the pipeline):** on the 4K prompt the MTP run and the plain greedy run of the
+same binary differ from token 290 on (plain 15756, MTP 364). The short prompt of the 12-09 runs is IDENTICAL.
+Not looked into.

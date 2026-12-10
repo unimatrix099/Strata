@@ -1015,12 +1015,12 @@ public:
     }
 
     size_t state_bytes() const override { return arena_bytes_ + static_cast<size_t>(radix_arena_.pool_bytes()); }
-    // ---- two-card layer pipeline: the state of layers [l0, l1) as bytes (fp16 KV, the stock state forms only)
-    template <class F> bool walk_layers(int l0, int l1, int pos, F&& f, std::string& err) {
-        if (l0 < 0 || l1 > nl_ || l0 >= l1 || pos < 0 || pos > max_ctx_ || T_ != 1 || radix_arena_.active()) { err = "layer state: bad range or unsupported mode"; return false; }
-        const size_t pages = (static_cast<size_t>(pos) + 3) / 4;
+    // ---- two-card layer pipeline: the state of layers [l0, l1) as bytes (fp16 KV, the stock state forms only).  what bit 0: K / V pages of [pos_from, pos); bit 1: the rest
+    template <class F> bool walk_layers(int l0, int l1, int pos, int what, int pos_from, F&& f, std::string& err) {
+        if (l0 < 0 || l1 > nl_ || l0 >= l1 || pos < 0 || pos > max_ctx_ || pos_from < 0 || pos_from > pos || T_ != 1 || radix_arena_.active()) { err = "layer state: bad range or unsupported mode"; return false; }
+        const size_t pages = (static_cast<size_t>(pos) + 3) / 4, pg0 = static_cast<size_t>(pos_from) / 4;
         for (int il = l0 + base_; il < l1 + base_; ++il) {
-            if (gdn_state_present(gdn_[il].st)) {
+            if ((what & 2) && gdn_state_present(gdn_[il].st)) {
                 const GdnState& st = gdn_[il].st;
                 if (!st.S || gdn_[il].pending) { err = "layer state: GDN state form not supported / window pending"; return false; }
                 if (!f(st.S, gdn_state_bytes(gs_)) || !f(st.hist, gdn_hist_bytes(gs_))) { err = "layer state: copy failed"; return false; }
@@ -1028,30 +1028,29 @@ public:
             if (attn_state_present(attn_[il].st)) {
                 const AttnState& st = attn_[il].st;
                 if (st.kv_fmt != kKvFp16 || !st.k_pool || !st.v_pool || st.paged || st.ix_elastic || st.ix_i8 || attn_[il].pending) { err = "layer state: only the fp16 KV pools are supported"; return false; }
-                const size_t kvb = pages * as_.nkv * 4 * as_.hd * sizeof(uint16_t);
-                if (!f(st.k_pool, kvb) || !f(st.v_pool, kvb) || !f(st.ix_tail, static_cast<size_t>(as_.ixb - 1) * as_.ixd * 4) || !f(st.ix_dead, static_cast<size_t>(as_.ixd) * 4) ||
-                    !f(st.ix_pooled, (pages + 1) * as_.ixd * 4) || !f(st.ix_block_pos, 4)) { err = "layer state: copy failed"; return false; }
+                const size_t pgb = static_cast<size_t>(as_.nkv) * 4 * as_.hd * sizeof(uint16_t);
+                if ((what & 1) && pages > pg0 && (!f(reinterpret_cast<const uint8_t*>(st.k_pool) + pg0 * pgb, (pages - pg0) * pgb) || !f(reinterpret_cast<const uint8_t*>(st.v_pool) + pg0 * pgb, (pages - pg0) * pgb))) { err = "layer state: copy failed"; return false; }
+                if ((what & 2) && (!f(st.ix_tail, static_cast<size_t>(as_.ixb - 1) * as_.ixd * 4) || !f(st.ix_dead, static_cast<size_t>(as_.ixd) * 4) ||
+                    !f(st.ix_pooled, (pages + 1) * as_.ixd * 4) || !f(st.ix_block_pos, 4))) { err = "layer state: copy failed"; return false; }
             }
         }
         return true;
     }
-    bool export_layers(int l0, int l1, int pos, std::vector<uint8_t>& out, std::string& err) override {
+    bool export_layers(int l0, int l1, int pos, std::vector<uint8_t>& out, std::string& err, int what, int pos_from) override {
         size_t total = 0;
-        if (!walk_layers(l0, l1, pos, [&](const void*, size_t b) { total += b; return true; }, err)) return false;
+        if (!walk_layers(l0, l1, pos, what, pos_from, [&](const void*, size_t b) { total += b; return true; }, err)) return false;
         const size_t at0 = out.size();
         out.resize(at0 + total);
         size_t at = at0;
-        cudaDeviceSynchronize();
-        return walk_layers(l0, l1, pos, [&](const void* d, size_t b) { const bool ok = cudaMemcpy(out.data() + at, d, b, cudaMemcpyDeviceToHost) == cudaSuccess; at += b; return ok; }, err);
+        return walk_layers(l0, l1, pos, what, pos_from, [&](const void* d, size_t b) { const bool ok = cudaMemcpy(out.data() + at, d, b, cudaMemcpyDeviceToHost) == cudaSuccess; at += b; return ok; }, err);
     }
-    bool import_layers(int l0, int l1, int pos, const uint8_t* data, size_t bytes, std::string& err) override {
+    bool import_layers(int l0, int l1, int pos, const uint8_t* data, size_t bytes, std::string& err, int what, int pos_from) override {
         size_t total = 0;
-        if (!walk_layers(l0, l1, pos, [&](const void*, size_t b) { total += b; return true; }, err)) return false;
+        if (!walk_layers(l0, l1, pos, what, pos_from, [&](const void*, size_t b) { total += b; return true; }, err)) return false;
         if (total != bytes) { err = "layer state: size mismatch (" + std::to_string(bytes) + " bytes, expected " + std::to_string(total) + ")"; return false; }
         size_t at = 0;
-        cudaDeviceSynchronize();
-        if (!walk_layers(l0, l1, pos, [&](const void* d, size_t b) { const bool ok = cudaMemcpy(const_cast<void*>(d), data + at, b, cudaMemcpyHostToDevice) == cudaSuccess; at += b; return ok; }, err)) return false;
-        for (int il = l0 + base_; il < l1 + base_; ++il) pos_[il] = pos;
+        if (!walk_layers(l0, l1, pos, what, pos_from, [&](const void* d, size_t b) { const bool ok = cudaMemcpy(const_cast<void*>(d), data + at, b, cudaMemcpyHostToDevice) == cudaSuccess; at += b; return ok; }, err)) return false;
+        if (what & 2) for (int il = l0 + base_; il < l1 + base_; ++il) pos_[il] = pos;
         return true;
     }
 

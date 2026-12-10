@@ -98,10 +98,11 @@ public:
     // The position and the PLE context advance as in forward(); the mixers of the layers outside [l0, l1) are not touched.
     bool forward_part(const int* ids, int N, int l0, int l1, const float* h_in, float* h_out, std::string& err, int* argmax_last = nullptr, std::vector<float>* logits_last = nullptr);
     // the state of layers [l0, l1) at pos() (the mixers' state + the PLE conv history when a PLE layer is in the range): export appends to `out`; import needs the same pos() here
-    bool export_state(int l0, int l1, std::vector<uint8_t>& out, std::string& err);
-    bool import_state(int l0, int l1, const uint8_t* data, size_t bytes, std::string& err);
+    // what: bit 0 = the K / V cells of positions [pos_from, pos()), bit 1 = everything else (once, at the end of the prompt)
+    bool export_state(int l0, int l1, std::vector<uint8_t>& out, std::string& err, int what = 3, int pos_from = 0);
+    bool import_state(int l0, int l1, const uint8_t* data, size_t bytes, std::string& err, int what = 3, int pos_from = 0);
     // the receiving side of the pipeline: the next `tokens` prompt tokens given to forward() run only layers [split, n) here; the streams after layer split - 1 of every chunk are read
-    // from fd (int32 n + n * hc*D floats, as the other card's forward_part wrote them), and after the last chunk the other card's state of layers [0, split) (uint64 bytes + bytes), which is
+    // from fd (int32 n + n * hc*D floats, then uint64 bytes + the K / V cells of that chunk in layers [0, split)), and after the last chunk the rest of the other card's state (uint64 bytes + bytes), which is
     // imported: from then on this engine has the whole context and decodes alone.
     bool set_pipe_source(int fd, int split, long tokens, std::string& err);
     double pipe_import_ms = 0;

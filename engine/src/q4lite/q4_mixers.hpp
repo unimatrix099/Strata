@@ -57,8 +57,9 @@ public:
     virtual bool ensure_ctx(int cells, std::string& err) { (void)cells; (void)err; return true; }
     // two-card layer pipeline (proof of concept): the state of layers [l0, l1) of the current slot at position pos (GDN: recurrent state + conv history; attention: the K / V cells and
     // the indexer state), as bytes for the same layers of another engine of the same model.  The stream must be idle.
-    virtual bool export_layers(int l0, int l1, int pos, std::vector<uint8_t>& out, std::string& err) { (void)l0; (void)l1; (void)pos; (void)out; err = "export_layers: not supported"; return false; }
-    virtual bool import_layers(int l0, int l1, int pos, const uint8_t* data, size_t bytes, std::string& err) { (void)l0; (void)l1; (void)pos; (void)data; (void)bytes; err = "import_layers: not supported"; return false; }
+    // what: bit 0 = the K / V cells of positions [pos_from, pos) (whole pages), bit 1 = everything else (complete, at pos).  A prompt can send bit 0 chunk by chunk and bit 1 once at the end.
+    virtual bool export_layers(int l0, int l1, int pos, std::vector<uint8_t>& out, std::string& err, int what = 3, int pos_from = 0) { (void)l0; (void)l1; (void)pos; (void)out; (void)what; (void)pos_from; err = "export_layers: not supported"; return false; }
+    virtual bool import_layers(int l0, int l1, int pos, const uint8_t* data, size_t bytes, std::string& err, int what = 3, int pos_from = 0) { (void)l0; (void)l1; (void)pos; (void)data; (void)bytes; (void)what; (void)pos_from; err = "import_layers: not supported"; return false; }
     // after a run of CUDA-graph decode steps (the GDN layers were not called on the host): bring the GDN layers' host position counters to `pos`
     virtual void sync_gdn_pos(int pos) { (void)pos; }
     // CUDA-graph decode (N = 1): decode_graph_ok() says the attention layers can be captured.  Before EVERY graph launch (also the first) call set_decode_pos(pos, s) on the

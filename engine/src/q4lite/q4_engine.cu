@@ -863,10 +863,15 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
         if (I.batch || I.win_req || I.tree_req || !ids || N > I.pipe_left) { err = "forward: the pipeline source takes plain prompt chunks only"; return false; }
         int32_t nn = 0;
         if (!pipe_rd(I.pipe_fd, &nn, 4) || nn != N || !pipe_rd(I.pipe_fd, I.pipe_buf, static_cast<size_t>(N) * c.hcD() * sizeof(float))) { err = "forward: pipeline read failed (chunk sizes must match)"; return false; }
+        uint64_t kb = 0;   // the K / V cells of this chunk in the other card's layers: read now (the other card must not wait for this one), stored after the chunk
+        if (!pipe_rd(I.pipe_fd, &kb, 8)) { err = "forward: pipeline read failed"; return false; }
+        std::vector<uint8_t> kvd(kb);
+        if (kb && !pipe_rd(I.pipe_fd, kvd.data(), kb)) { err = "forward: pipeline read failed"; return false; }
         I.in_pipe = true; I.part = true; I.part_l0 = I.pipe_split; I.part_l1 = c.n_layers; I.part_in = I.pipe_buf; I.part_out = nullptr;
         bool ok = forward(ids, N, n_logits, logits, err, argmax_out);
         I.part = false; I.in_pipe = false;
         if (!ok) return false;
+        if (kb && !import_state(0, I.pipe_split, kvd.data(), kvd.size(), err, 1, pos_ - N)) return false;
         I.pipe_left -= N;
         if (I.pipe_left == 0) {
             const auto ti = std::chrono::steady_clock::now();
@@ -874,7 +879,7 @@ bool Q4Engine::forward(const int* ids, int N, int n_logits, std::vector<float>* 
             if (!pipe_rd(I.pipe_fd, &sb, 8)) { err = "forward: pipeline state read failed"; return false; }
             std::vector<uint8_t> blob(sb);
             if (!pipe_rd(I.pipe_fd, blob.data(), sb)) { err = "forward: pipeline state read failed"; return false; }
-            ok = import_state(0, I.pipe_split, blob.data(), blob.size(), err);
+            ok = import_state(0, I.pipe_split, blob.data(), blob.size(), err, 2);
             pipe_import_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ti).count();
         }
         return ok;
@@ -2282,14 +2287,14 @@ static bool pipe_rd(int fd, void* p, size_t n) { char* c = static_cast<char*>(p)
 static bool pipe_rd(int, void*, size_t) { return false; }
 #endif
 
-bool Q4Engine::export_state(int l0, int l1, std::vector<uint8_t>& out, std::string& err) {
+bool Q4Engine::export_state(int l0, int l1, std::vector<uint8_t>& out, std::string& err, int what, int pos_from) {
     Impl& I = *p_;
     const Q4Cfg& c = m_->cfg;
     if (!cu_ok(cudaStreamSynchronize(I.s), "export_state", err)) return false;
-    if (!I.mix->export_layers(l0, l1, pos_, out, err)) return false;
+    if (!I.mix->export_layers(l0, l1, pos_, out, err, what, pos_from)) return false;
     bool ple_in = false;
     for (int il = l0; il < l1; ++il) ple_in = ple_in || m_->layers[il].ple.present;
-    if (ple_in && I.ple_hist) {
+    if ((what & 2) && ple_in && I.ple_hist) {
         const size_t b = sizeof(float) * c.hcD() * (c.ple_conv_k - 1) * c.ngram, at = out.size();
         out.resize(at + b);
         if (!cu_ok(cudaMemcpy(out.data() + at, I.ple_hist, b, cudaMemcpyDeviceToHost), "ple_hist D2H", err)) return false;
@@ -2297,20 +2302,20 @@ bool Q4Engine::export_state(int l0, int l1, std::vector<uint8_t>& out, std::stri
     return true;
 }
 
-bool Q4Engine::import_state(int l0, int l1, const uint8_t* data, size_t bytes, std::string& err) {
+bool Q4Engine::import_state(int l0, int l1, const uint8_t* data, size_t bytes, std::string& err, int what, int pos_from) {
     Impl& I = *p_;
     const Q4Cfg& c = m_->cfg;
     if (!cu_ok(cudaStreamSynchronize(I.s), "import_state", err)) return false;
     bool ple_in = false;
     for (int il = l0; il < l1; ++il) ple_in = ple_in || m_->layers[il].ple.present;
     size_t pb = 0;
-    if (ple_in && I.ple_hist) {
+    if ((what & 2) && ple_in && I.ple_hist) {
         pb = sizeof(float) * c.hcD() * (c.ple_conv_k - 1) * c.ngram;
         if (bytes < pb) { err = "import_state: short"; return false; }
         if (!cu_ok(cudaMemcpy(I.ple_hist, data + bytes - pb, pb, cudaMemcpyHostToDevice), "ple_hist H2D", err)) return false;
     }
-    if (!I.mix->import_layers(l0, l1, pos_, data, bytes - pb, err)) return false;
-    I.gdn_pos_dirty = true;
+    if (!I.mix->import_layers(l0, l1, pos_, data, bytes - pb, err, what, pos_from)) return false;
+    if (what & 2) I.gdn_pos_dirty = true;
     return true;
 }
 
