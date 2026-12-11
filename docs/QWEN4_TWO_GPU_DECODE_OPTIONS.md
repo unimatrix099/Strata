@@ -1,5 +1,7 @@
 # Qwen4-35B-A3B: faster token generation with two cards — options
 
+> Outcome of this investigation (what was built, measured and kept): [QWEN4_TWO_GPU_RESULTS.md](QWEN4_TWO_GPU_RESULTS.md).
+
 2026-12-10. Investigation only; nothing here is built. Machine: 2× RX 7900 XTX, PCIe 3.0 x8, Balanced pack on `strata-q4-lite`.
 Sources: measurements on this machine (marked **measured**), the engine source, and other engines' docs, pull requests, model cards and papers
 (marked **claimed**: their numbers, not checked here; arxiv.org was unreachable, papers were read through the Hugging Face mirror, some only as search snippets).
