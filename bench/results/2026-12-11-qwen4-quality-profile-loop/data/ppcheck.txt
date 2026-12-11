@@ -1,0 +1,15 @@
+# 24 prompts (600..6000 tokens of natural text + a question), 32 greedy tokens; reference = the same engine reading the prompt through decode windows (--short-read 100000)
+Qwen4, gfx11 defaults (STRATA_PF_F16=2)                                                         identical  0/24, first token same  3/24, mean common prefix  0.1
+Qwen4, STRATA_PF_F16=0                                                                          identical  4/24, first token same 21/24, mean common prefix 14.3
+Qwen4, h11p minus the Q5_K-down pairs (diagnostic)                                              identical  5/24, first token same 21/24, mean common prefix 13.7
+Qwen4, STRATA_PF_F16=1                                                                          identical  5/24, first token same 21/24, mean common prefix 13.2
+Qwen4, reference run twice                                                                      identical 24/24, first token same 24/24, mean common prefix 32.0
+Qwen4 final config (vs reference with the same env)                                             identical  3/24, first token same 20/24, mean common prefix 11.9
+Qwen4 final, all gfx11 matrix-core prompt switches off                                          identical  2/24, first token same 18/24, mean common prefix 13.1
+Qwen4 final, fused/WMMA prompt kernels all off                                                  identical  2/24, first token same 19/24, mean common prefix 11.0
+Qwen4 reference path with --kv fp16 instead of int8 (the spread from a KV precision change)     identical  4/24, first token same 22/24, mean common prefix 15.8
+Qwen4 final with the NEW default (no PF_F16 override)                                           identical  3/24, first token same 20/24, mean common prefix 11.9
+Qwen3.8 Swift IQ3_S, merged engine, old default (PF_F16=2)                                      identical  0/24, first token same  8/24, mean common prefix  0.3
+Qwen3.8, STRATA_PF_F16=0                                                                        identical 14/24, first token same 23/24, mean common prefix 23.3
+Qwen3.8, STRATA_PF_F16=1                                                                        identical 14/24, first token same 24/24, mean common prefix 23.9
+Qwen3.8 with the NEW default                                                                    identical 14/24, first token same 24/24, mean common prefix 24.2

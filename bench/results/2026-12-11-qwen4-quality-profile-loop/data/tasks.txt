@@ -1,0 +1,4 @@
+q4km: math 0/30, code 2/10, 316 s
+q4km-fix: math 30/30, code 10/10, 55 s
+q4km-final: math 30/30, code 10/10, 45 s
+balanced: math 30/30, code 8/10, 78 s

@@ -1193,6 +1193,12 @@ int main(int argc, char** argv) {
             {GGML_TYPE_IQ3_S, GGML_TYPE_IQ3_S, "IQ down IQ3_S"},
             // NVFP4 (ModelOpt packs: gate/up and down NVFP4, the blob's tail = the per-expert scales); STRATA_PF_FUSED=1 as the test sets it; CUDA sm_80+; against the reference alone
             {GGML_TYPE_NVFP4, GGML_TYPE_NVFP4, "NVFP4 / NVFP4"}};
+        // Qwen4-35B-A3B UD-Q4_K_M (q4_lite: n_ff 512, a K-quant down walks 256-value super-blocks): 24 layers Q4_K / Q5_K, 8 Q5_K / Q6_K, 8 IQ4_XS / Q5_K.
+        // Only where the compiled expert width is a multiple of 256 (Flash-Next's 640 has no K-quant down); --only=" | " runs these three.
+        std::vector<Pair> pairs_all = pairs;
+        if (FF % 256 == 0)
+            pairs_all.insert(pairs_all.end(), {{GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, "Q4_K | Q5_K"}, {GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, "Q5_K | Q6_K"},
+                                               {GGML_TYPE_IQ4_XS, GGML_TYPE_Q5_K, "IQ4_XS | Q5_K"}});
         const char* only = nullptr;   // --only=NAME: the pairs whose name contains NAME
         for (int i = 1; i < argc; ++i)
             if (std::strncmp(argv[i], "--only=", 7) == 0) only = argv[i] + 7;
@@ -1226,7 +1232,7 @@ int main(int argc, char** argv) {
         if (bits) {   // see bits_staged: tails (1, 33, 130, 517 tokens), a tile boundary and a real chunk
             if (!only) throw std::runtime_error("--bits-staged needs --only=NAME");
             std::vector<Pair> sel;
-            for (const Pair& p : pairs) {
+            for (const Pair& p : pairs_all) {
                 if (std::string(p.name).find(only) == std::string::npos) continue;
                 if (!fused::native_supported((int) p.gu, (int) p.d)) throw std::runtime_error(std::string(p.name) + ": not covered by the native kernels");
                 sel.push_back(p);
@@ -1237,7 +1243,7 @@ int main(int argc, char** argv) {
             std::printf("prefill fused MoE (native formats) staged-vs-unstaged bit identity passed\n");
             return 0;
         }
-        for (const Pair& p : pairs) {
+        for (const Pair& p : pairs_all) {
             if (only ? std::string(p.name).find(only) == std::string::npos : p.gu == GGML_TYPE_Q4_K || p.gu == GGML_TYPE_Q5_K) continue;
             // the i-quant / Q8_0 and Q8_0 / Q8_0 pairs run only when --only names them (ctest prefill_fused_iq_test_q8d / _q8gu), so every
             // other entry runs what it ran
@@ -1267,7 +1273,7 @@ int main(int argc, char** argv) {
         if (turing_only && pairs_run == 0) throw std::runtime_error("--turing: no pair has kernels on this device (the Turing set was not set up)");
         if (timing) {
             // the IQ2_XS pack's layers (34 of 48 IQ2_S / Q2_0, 11 IQ2_XXS / Q2_0), the IQ3_S pack's most common, IQ3_XXS's
-            for (const Pair& p : only ? pairs : std::vector<Pair>{pairs[0], pairs[1], pairs[4], pairs[3]}) {
+            for (const Pair& p : only ? pairs_all : std::vector<Pair>{pairs[0], pairs[1], pairs[4], pairs[3]}) {
                 if (only && std::string(p.name).find(only) == std::string::npos) continue;
                 if (!fused::native_supported((int) p.gu, (int) p.d)) continue;   // (Turing: the Q2_0 pair and the i-quant pairs the Turing set takes)
                 for (int T : chunks) timing_part(p, T, s);

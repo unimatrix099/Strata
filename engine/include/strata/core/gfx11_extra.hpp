@@ -99,7 +99,12 @@ inline std::vector<std::pair<std::string, std::string>> gfx11_discrete_wmma_env(
         {"STRATA_PF_GEMM", "1"},
         {"STRATA_HC_UPMIX", "1"},
         {"STRATA_PF_FUSED", "1"},
-        {"STRATA_PF_F16", "2"},
+        // 2026-12-11: "1", not "2".  STRATA_PF_F16=2 (native_h11p_kernel) reads every prompt wrong on the RX 7900 XTX: the gfx1100 build's
+        // hip_prefill_fused_iq fails it on every pair at both compiled shapes (Flash-Next IQ4_XS / IQ4_NL rel RMS 2.5, Qwen4 Q4_K / Q5_K 0.60 against the
+        // FP64 reference; the int8 kernels 0.009-0.015), and Qwen3.8 Swift IQ3_S and Qwen4-35B-A3B UD-Q4_K_M answer "your message came through garbled"
+        // to a 700-token prompt.  =1 (moe_f16_kq.cu / native_f16_kernel) passes every pair at both shapes and reads the prompts correctly
+        // (bench/results/2026-12-11-qwen4-quality-profile-loop).
+        {"STRATA_PF_F16", "1"},
         {"STRATA_PF_DM16", "1"},
         {"STRATA_PF_P1A", "1"},
         {"STRATA_PF_P1A_L2", "1"},

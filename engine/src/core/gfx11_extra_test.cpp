@@ -69,7 +69,7 @@ int main() {
         CHECK(has_kv(wm, "STRATA_HIP_WMMA", "1"));
         CHECK(has_kv(wm, "STRATA_SELECT_WMMA", "1"));
         CHECK(!has_kv(wm, "STRATA_GDN_CHUNKED", "1"));
-        CHECK(has_kv(wm, "STRATA_PF_F16", "2"));
+        CHECK(has_kv(wm, "STRATA_PF_F16", "1"));
         CHECK(has_kv(wm, "STRATA_PF_P1A", "1"));
         CHECK(has_kv(wm, "STRATA_PF_P1A_L2", "1"));
         CHECK(has_kv(wm, "STRATA_DFLASH_WMMA", "1"));
@@ -115,7 +115,7 @@ int main() {
     CHECK(std::string(std::getenv("STRATA_PF_P1A")) == "0");
     CHECK(std::string(std::getenv("STRATA_HEAD_MIX_MULTI")) == "0");
     CHECK(std::getenv("STRATA_HIP_WMMA") != nullptr && std::string(std::getenv("STRATA_HIP_WMMA")) == "1");
-    CHECK(std::getenv("STRATA_PF_F16") != nullptr && std::string(std::getenv("STRATA_PF_F16")) == "2");
+    CHECK(std::getenv("STRATA_PF_F16") != nullptr && std::string(std::getenv("STRATA_PF_F16")) == "1");
     CHECK(std::getenv("STRATA_EXPERT_V2") != nullptr && std::string(std::getenv("STRATA_EXPERT_V2")) == "1");
     CHECK(std::getenv("STRATA_CKPT_POOL") != nullptr && std::string(std::getenv("STRATA_CKPT_POOL")) == "1");
 

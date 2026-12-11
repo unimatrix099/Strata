@@ -1,0 +1,41 @@
+base-a  :: SUMMARY dec_median 175.9 dec_mean 180.8 pp 4096:3937 16384:4789 32768:5961 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+base-b  :: SUMMARY dec_median 178.5 dec_mean 183.5 pp 4096:3914 16384:4788 32768:5955 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i01-q4opt --set STRATA_Q4_OPT=1 :: SUMMARY dec_median 180.9 dec_mean 189.3 pp 4096:3898 16384:4782 32768:5941 shas 1ed428,ee5349,7eb344,3cdd76,b8aa80,62613c
+i02-split22 --arg --layer-split 22 :: SUMMARY dec_median 174.9 dec_mean 179.8 pp 4096:3712 16384:4828 32768:5817 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i03-split18 --arg --layer-split 18 :: SUMMARY dec_median 174.0 dec_mean 178.7 pp 4096:2605 16384:4666 32768:5736 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i04-hitmin --set STRATA_PIPELINE_THETA=- --set STRATA_PIPELINE_HIT_MIN=0.35 :: SUMMARY dec_median 168.7 dec_mean 170.7 pp 4096:3930 16384:4784 32768:5943 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i05-lazy --set STRATA_PIPELINE_LAZY_CHAIN=1 :: SUMMARY dec_median 177.5 dec_mean 182.6 pp 4096:3906 16384:4776 32768:5946 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i06-minp05 --arg --spec-min-p 0.5 :: SUMMARY dec_median 171.2 dec_mean 178.2 pp 4096:3917 16384:4773 32768:5942 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i06-minp085 --arg --spec-min-p 0.85 :: SUMMARY dec_median 176.0 dec_mean 179.8 pp 4096:3931 16384:4773 32768:5938 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i07-spec2 --arg --spec 2 :: SUMMARY dec_median 169.4 dec_mean 174.0 pp 4096:3913 16384:4775 32768:5940 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i07-spec4 --arg --spec 4 :: SUMMARY dec_median 174.9 dec_mean 180.2 pp 4096:3877 16384:4775 32768:5944 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i08-kvfp16 --arg --kv fp16 :: SUMMARY dec_median 194.1 dec_mean 203.7 pp 4096:3501 16384:4146 32768:5121 shas cc8cf6,a9cb88,29d890,d0ee7f,5b145f,f1c7b6
+i09-fastdec --set STRATA_HIP_FAST_DEC=1 :: SUMMARY dec_median 177.6 dec_mean 182.9 pp 4096:3918 16384:4774 32768:5942 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i10-pf8k --arg --prefill 8192 :: SUMMARY dec_median 175.9 dec_mean 180.8 pp 4096:3901 16384:5297 32768:6263 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i10-pf16k --arg --prefill 16384 :: SUMMARY dec_median 177.8 dec_mean 183.2 pp 4096:3881 16384:4163 32768:5045 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i11-cpushare0 --set STRATA_PREFILL_CPU_SHARE=0 :: SUMMARY dec_median 178.1 dec_mean 180.1 pp 4096:3926 16384:4774 32768:5941 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i12-f16kq --set STRATA_PF_F16_KQ=1 :: SUMMARY dec_median 171.3 dec_mean 174.1 pp 4096:3874 16384:4776 32768:5942 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+L-base --mode long :: SUMMARY dec_median 149.0 dec_mean 149.0 pp 32768:5899 131072:8225 shas 
+L-kvfp16 --mode long --arg --kv fp16 :: SUMMARY dec_median 189.9 dec_mean 189.9 pp 32768:5121 131072:7146 shas 
+P-kvfp16 --mode prefill --arg --kv fp16 --set STRATA_PREFILL_TIMING=1 :: SUMMARY dec_median 0.0 dec_mean 0.0 pp 4096:3368 16384:4105 32768:5070 shas 
+T-kvfp16 --mode decode --arg --kv fp16 --set STRATA_DECODE_TIMING=1 :: SUMMARY dec_median 191.0 dec_mean 200.5 pp  shas cc8cf6,a9cb88,29d890,d0ee7f,5b145f,f1c7b6
+i13-lanecell0 --mode decode --set STRATA_ATTN_LANECELL=0 :: SUMMARY dec_median 200.9 dec_mean 206.6 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i14-kvprefetch0 --mode decode --set STRATA_KV_PREFETCH=0 :: SUMMARY dec_median 175.8 dec_mean 180.8 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i15-q38long0 --mode decode --set STRATA_SELECT_LONG=0 --set STRATA_QSA_ROWS=0 --set STRATA_SCORES_THREAD=0 --set STRATA_KV_PREFETCH=0 :: SUMMARY dec_median 165.0 dec_mean 169.9 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i16-mergev2-0 --mode decode --set STRATA_ATTN_MERGE_V2=0 :: SUMMARY dec_median 174.3 dec_mean 179.4 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+i17-base-dec --mode decode :: SUMMARY dec_median 175.9 dec_mean 180.9 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+L-lanecell0 --mode long --set STRATA_ATTN_LANECELL=0 :: SUMMARY dec_median 199.1 dec_mean 199.1 pp 32768:5906 131072:8227 shas 
+c1-lc-pf8k --set STRATA_ATTN_LANECELL=0 --arg --prefill 8192 :: SUMMARY dec_median 201.1 dec_mean 206.7 pp 4096:3908 16384:5290 32768:6264 shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+c2-lc-fp16 --mode decode --set STRATA_ATTN_LANECELL=0 --arg --kv fp16 :: SUMMARY dec_median 193.4 dec_mean 201.6 pp  shas cc8cf6,a9cb88,29d890,d0ee7f,5b145f,f1c7b6
+c3-lc-q4opt --mode decode --set STRATA_ATTN_LANECELL=0 --set STRATA_Q4_OPT=1 :: SUMMARY dec_median 208.8 dec_mean 218.5 pp  shas 1ed428,ee5349,7eb344,3cdd76,b8aa80,62613c
+c4-lc-spec4 --mode decode --set STRATA_ATTN_LANECELL=0 --arg --spec 4 :: SUMMARY dec_median 199.9 dec_mean 206.7 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+c5-lc-minp05 --mode decode --set STRATA_ATTN_LANECELL=0 --arg --spec-min-p 0.5 :: SUMMARY dec_median 195.4 dec_mean 203.5 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+c6-lc-theta0 --mode decode --set STRATA_ATTN_LANECELL=0 --set STRATA_PIPELINE_THETA=0 :: SUMMARY dec_median 204.5 dec_mean 210.1 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+c7-lc-theta02 --mode decode --set STRATA_ATTN_LANECELL=0 --set STRATA_PIPELINE_THETA=0.2 :: SUMMARY dec_median 203.7 dec_mean 209.5 pp  shas 0c5730,a7c258,082e0f,4dd9ca,ad42f2,162cc5
+c8-lc-pf6k --mode prefill --set STRATA_ATTN_LANECELL=0 --arg --prefill 6144 :: SUMMARY dec_median 0.0 dec_mean 0.0 pp 4096:3676 16384:5784 32768:6503 shas 
+c9-lc-pf10k --mode prefill --set STRATA_ATTN_LANECELL=0 --arg --prefill 10240 :: SUMMARY dec_median 0.0 dec_mean 0.0 pp 4096:3699 16384:5065 32768:6000 shas 
+p1-pf12k --mode prefill --set STRATA_ATTN_LANECELL=0 :: SUMMARY dec_median 0.0 dec_mean 0.0 pp 4096:3741 16384:4748 32768:5890 shas 
+p2-pf4k --mode prefill --set STRATA_ATTN_LANECELL=0 --arg --prefill 4096 :: SUMMARY dec_median 0.0 dec_mean 0.0 pp 4096:3562 16384:5892 32768:6568 shas 
+p3-pf3k --mode prefill --set STRATA_ATTN_LANECELL=0 --arg --prefill 3072 :: SUMMARY dec_median 0.0 dec_mean 0.0 pp 4096:2817 16384:6114 32768:6691 shas 
+p4-pf5k --mode prefill --set STRATA_ATTN_LANECELL=0 --arg --prefill 5120 :: SUMMARY dec_median 0.0 dec_mean 0.0 pp 4096:3756 16384:5805 32768:6002 shas 
+p5-pf6k-b --mode prefill --set STRATA_ATTN_LANECELL=0 --arg --prefill 6144 :: SUMMARY dec_median 0.0 dec_mean 0.0 pp 4096:3727 16384:5754 32768:5947 shas 

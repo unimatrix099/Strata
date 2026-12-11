@@ -32,6 +32,12 @@ inline bool q4_opt_enabled() {
         return v != nullptr && v[0] == '0';
     }();
     if (env_off) return false;
+    // STRATA_Q4_OPT=1 (2026-12-11, research): any AMD card takes the paths, not only the STRATA_RDNA23 ones
+    static const bool env_on = [] {
+        const char* v = std::getenv("STRATA_Q4_OPT");
+        return v != nullptr && v[0] == '1';
+    }();
+    if (env_on) return true;
     if (strata::core::rdna23_active()) return true;
 #if defined(STRATA_HALO_Q4_BUILD)
     return strata::core::halo_q4_active();   // the Strix Halo (STRATA_HALO_Q4=1 on a gfx1151, 40 CUs, integrated); a build without STRATA_HALO_Q4_BUILD never asks

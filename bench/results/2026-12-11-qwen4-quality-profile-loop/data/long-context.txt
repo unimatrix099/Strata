@@ -1,0 +1,12 @@
+long text 697778 tokens
+long 32768: prompt 5121 tok/s, decode 194.4 tok/s (256 tokens, acc 128/161)
+long 131072: prompt 7146 tok/s, decode 185.3 tok/s (256 tokens, acc 132/162)
+long text 697778 tokens
+long 32768: prompt 5899 tok/s, decode 156.0 tok/s (256 tokens, acc 137/161)
+long 131072: prompt 8225 tok/s, decode 142.1 tok/s (256 tokens, acc 132/152)
+long text 697778 tokens
+long 32768: prompt 5906 tok/s, decode 207.8 tok/s (256 tokens, acc 137/161)
+long 131072: prompt 8227 tok/s, decode 190.3 tok/s (256 tokens, acc 132/152)
+out-L-base.txt
+out-L-kvfp16.txt
+out-L-lanecell0.txt

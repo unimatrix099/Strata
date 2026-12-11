@@ -1,5 +1,9 @@
 # Qwen4-35B-A3B on the main engine with pipelined decode windows over two cards
 
+> **Correction (same day, ../2026-12-11-qwen4-quality-profile-loop):** these runs used the gfx11 default `STRATA_PF_F16=2`, which reads every prompt
+> longer than a few dozen tokens wrong. The prompt speeds below are void and the decode numbers were measured on misread prompts.
+> Re-measured with the fix: decode 149.5 tok/s, prompts 3,930 / 4,986 / 6,127; after the research loop 191.9 tok/s, 3,958 / 6,033 / 6,778.
+
 2026-12-11, 2x RX 7900 XTX (PCIe 3.0 x8), branch merge-upstream-0.2.29. Same benchmark as every earlier Qwen4/Qwen3.8 row
 (bench.py: decode 8 prompts x 2, 384 tokens, greedy, thinking on; prompts 4.5K x2, 18K, 36K).
 

@@ -1,0 +1,39 @@
+kernel time 20823 ms (excluding cross-card wait kernels 78174 ms)
+  dense Q8 GEMV (proj/shared)      28.8%
+  routed experts                   19.2%
+  hyper-connection                 15.7%
+  attention                         8.5%
+  other                             7.6%
+  router                            7.4%
+  GDN                               6.1%
+  head/bf16                         5.6%
+  sampler                           1.1%
+  router_top10_fast_kernel<false>                                           139554 calls    7.4%   11.0 us avg
+  native_q8_0_packed_kernel<3, true>                                         80960 calls    7.3%   18.7 us avg
+  native_small_mmvq_kernel<Q80Block, 8, false>                               85033 calls    6.7%   16.3 us avg
+  attn_chunk_kernel<1, true, false, false>                                   20444 calls    6.5%   66.2 us avg
+  s27_gu_kernel<12, true, 4, false>                                          33864 calls    5.6%   34.4 us avg
+  gr_up_q8_q32_kernel<3, 2>                                                  59511 calls    4.3%   15.0 us avg
+  native_down_kernel<13>                                                     33864 calls    4.2%   26.0 us avg
+  native_mmvq_multi_kernel<SmallTraits<Q80Block, 8>, 3, 4, 2, true, false>   45417 calls    3.7%   16.8 us avg
+  native_q8_0_packed_kernel<1, true>                                         40260 calls    3.2%   16.5 us avg
+  gr_down_q8_fast_kernel<3, 4, true>                                         59511 calls    2.9%   10.3 us avg
+  bf16_f32_mmvf_kernel<256>                                                 168744 calls    2.7%    3.3 us avg
+  native_q8_0_packed_kernel<2, true>                                         28545 calls    2.4%   17.2 us avg
+  bf16_f32_mmvf_rows_kernel<256, 4, 4, true, false>                          22420 calls    2.1%   19.8 us avg
+  native_gu_fused_kernel<13, 256, false, false, false>                        9424 calls    2.1%   45.4 us avg
+  gdn_state_replay_kernel<8>                                                 42330 calls    1.9%    9.5 us avg
+  gr_up_q8_q32_kernel<1, 2>                                                  29564 calls    1.8%   12.9 us avg
+  native_gu_fused_kernel<23, 256, false, false, false>                       13152 calls    1.7%   26.6 us avg
+  gr_up_q8_q32_kernel<2, 2>                                                  20975 calls    1.4%   14.2 us avg
+  native_down_lds_kernel<13, 256, false, false, false>                       13152 calls    1.3%   21.1 us avg
+  native_down_lds_kernel<14, 256, false, false, false>                        9424 calls    1.3%   29.0 us avg
+  native_quantize_q8_1_kernel                                               116582 calls    1.2%    2.2 us avg
+  gdn_step_split_kernel<true>                                                31350 calls    1.1%    7.4 us avg
+  native_mmvq_multi_kernel<SmallTraits<Q80Block, 8>, 2, 4, 2, true, false>   15999 calls    1.0%   13.0 us avg
+  gr_up_multi_kernel<1, true, false>                                         18173 calls    1.0%   11.4 us avg
+  sampler_greedy_kernel                                                       7512 calls    1.0%   27.1 us avg
+  gr_down_staged_kernel<1, true>                                             18165 calls    0.9%   10.8 us avg
+  resident_plan_kernel<128, false>                                           56440 calls    0.9%    3.4 us avg
+  apply<false>                                                               56693 calls    0.9%    3.4 us avg
+  gr_down_q8_fast_kernel<2, 4, true>                                         20975 calls    0.9%    9.1 us avg
