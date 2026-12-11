@@ -1,0 +1,33 @@
+smoke-one DECODE {'story': 86.2, 'code': 86.3, 'explain': 86.1, 'email': 86.1, 'sql': 91.0, 'list': 86.7, 'math': 93.0, 'rust': 90.9}
+smoke-one DECODE median 86.5 mean 88.3
+smoke-split DECODE {'story': 55.9, 'code': 55.1, 'explain': 54.7, 'email': 55.2, 'sql': 61.0, 'list': 56.0, 'math': 81.0, 'rust': 58.9}
+smoke-split DECODE median 55.9 mean 59.7
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+mtp-split DECODE {'story': 71.7, 'code': 83.0, 'explain': 79.0, 'email': 80.3, 'sql': 93.4, 'list': 76.3, 'math': 90.8, 'rust': 87.3}
+mtp-split DECODE median 81.7 mean 82.8
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+mtp-pipe DECODE {'story': 123.4, 'code': 147.4, 'explain': 133.5, 'email': 138.6, 'sql': 174.7, 'list': 129.7, 'math': 176.7, 'rust': 159.5}
+mtp-pipe DECODE median 143.0 mean 147.9
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+mtp-one DECODE {'story': 109.5, 'code': 131.9, 'explain': 121.5, 'email': 120.3, 'sql': 123.7, 'list': 116.8, 'math': 137.7, 'rust': 118.0}
+mtp-one DECODE median 120.9 mean 122.4
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+mtp-pipe-s0 DECODE {'story': 137.4, 'code': 168.0, 'explain': 144.3, 'email': 155.4, 'sql': 196.8, 'list': 140.0, 'math': 200.3, 'rust': 173.2}
+mtp-pipe-s0 DECODE median 161.7 mean 164.4
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+mtp-pipe-st0 DECODE {'story': 112.2, 'code': 150.5, 'explain': 118.5, 'email': 132.2, 'sql': 183.2, 'list': 115.5, 'math': 188.7, 'rust': 156.1}
+mtp-pipe-st0 DECODE median 141.4 mean 144.6
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+mtp-one-v DECODE {'story': 114.9, 'code': 135.6, 'explain': 127.0, 'email': 126.7, 'sql': 139.1, 'list': 120.6, 'math': 124.2, 'rust': 135.5}
+mtp-one-v DECODE median 126.8 mean 128.0
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+mtp-pipe-r2 DECODE {'story': 137.3, 'code': 167.8, 'explain': 144.2, 'email': 155.2, 'sql': 197.6, 'list': 141.1, 'math': 201.6, 'rust': 174.4}
+mtp-pipe-r2 DECODE median 161.6 mean 164.9
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+pipe-262k DECODE {'story': 137.1, 'code': 167.6, 'explain': 143.9, 'email': 155.0, 'sql': 197.2, 'list': 141.1, 'math': 201.5, 'rust': 174.2}
+pipe-262k DECODE median 161.3 mean 164.7
+pipe-262k PREFILL 4000 prompt_n 4498 4459 tok/s
+pipe-262k PREFILL 4000 prompt_n 4498 4414 tok/s
+pipe-262k PREFILL 16000 prompt_n 17912 5602 tok/s
+pipe-262k PREFILL 32000 prompt_n 35791 6898 tok/s
+pipe-262k PREFILL median {4000: 4437, 16000: 5602, 32000: 6898}

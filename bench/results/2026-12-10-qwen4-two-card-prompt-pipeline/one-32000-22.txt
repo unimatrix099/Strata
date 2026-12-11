@@ -1,0 +1,5 @@
+pipe front: card 0, layers [0, 22): experts 9386 in VRAM (16.44 GiB), 854 in pinned host memory (1.76 GiB); card free before 19.45 GiB
+pipe front: card busy 7.557 s, last chunk sent at 13.003 s
+pipe one rep 0: prompt 32000 tokens 13.224 s (2419.9 tok/s) incl. the drafter's read; MTP decode 200 tokens 1.84 s (107.90 tok/s); state import 59 ms
+pipe front: card busy 7.401 s, last chunk sent at 8.173 s
+pipe one rep 1: prompt 32000 tokens 8.342 s (3835.9 tok/s) incl. the drafter's read; MTP decode 200 tokens 1.77 s (112.23 tok/s); state import 57 ms

@@ -1,0 +1,16 @@
+{
+ "exe": "/workspace/merge0229/build-q4lite-hip/strata-q4-lite",
+ "arch": "qwen4exp_q4_lite",
+ "args": ["--model", "/workspace/Strata/Strata-data/models/qwen4-35b-a3b/Qwen4-35B-A3B-Balanced.strata",
+          "--ple-gguf", "/workspace/Strata/Strata-data/models/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q4.gguf",
+          "--max-ctx", "262144", "--device", "1"],
+ "qwen4_mtp": "/workspace/Strata/Strata-data/models/qwen4-35b-a3b/Qwen4-35B-A3B-MTP.strata",
+ "qwen4_mtp_mode": "auto",
+ "cwd": "/workspace/merge0229/terminal",
+ "tokenizer": "/workspace/Strata/Strata-data/packs/qwen4-35b-a3b-balanced/tokenizer",
+ "model_name": "qwen4-35b-a3b-balanced",
+ "log": "/workspace/qwen4-bench/engine-qwen4-balanced.log",
+ "lib_dirs": ["/opt/rocm/lib"],
+ "port": 8081,
+ "backend": "hip"
+}

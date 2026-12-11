@@ -1,0 +1,4 @@
+qwen4-compact-q4lite DECODE median 161.2 mean 160.4  {'story': 139.5, 'code': 175.5, 'explain': 149.3, 'email': 146.1, 'sql': 173.6, 'list': 159.5, 'math': 176.8, 'rust': 163.0}
+qwen4-compact-q4lite PREFILL median {4000: 2422, 16000: 2330, 32000: 2278}   (prompt_n 4498 / 17912 / 35791)
+qwen4-balanced-q4lite DECODE median 122.2 mean 128.0 {'story': 109.4, 'code': 155.0, 'explain': 119.0, 'email': 119.4, 'sql': 132.3, 'list': 119.4, 'math': 144.8, 'rust': 125.0}
+qwen4-balanced-q4lite PREFILL median {4000: 2249, 16000: 2152, 32000: 1939}  (4K runs 1870/2265/2249; 36K runs 2035/1844)

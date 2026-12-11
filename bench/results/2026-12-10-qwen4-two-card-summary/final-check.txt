@@ -1,0 +1,16 @@
+engine 4096: identical
+engine 16384: identical
+engine 32000: identical
+pf4k-0       IDENTICAL  prompt    1.96 s ->    1.45 s (x1.35)  decode  116.5 ->  115.1 tok/s
+pf4k-1       IDENTICAL  prompt    1.91 s ->    1.38 s (x1.39)  decode  136.3 ->  135.4 tok/s
+pf16k-0      IDENTICAL  prompt    7.99 s ->    4.81 s (x1.66)  decode  132.0 ->  128.7 tok/s
+pf16k-1      IDENTICAL  prompt    8.00 s ->    4.76 s (x1.68)  decode  149.9 ->  145.8 tok/s
+pf32k-0      IDENTICAL  prompt   16.43 s ->    9.56 s (x1.72)  decode  120.9 ->  117.6 tok/s
+pf32k-1      IDENTICAL  prompt   16.45 s ->    9.43 s (x1.74)  decode  119.9 ->  120.3 tok/s
+turn1        IDENTICAL  prompt    5.14 s ->    2.44 s (x2.10)  decode  119.8 ->  112.6 tok/s
+turn2        IDENTICAL  prompt    4.12 s ->    2.58 s (x1.60)  decode  121.3 ->  117.6 tok/s
+turn3        IDENTICAL  prompt    4.20 s ->    2.59 s (x1.62)  decode  122.9 ->  119.8 tok/s
+decode-a     IDENTICAL  prompt    0.10 s ->    0.11 s (x0.96)  decode  134.9 ->  133.4 tok/s
+decode-b     IDENTICAL  prompt    0.10 s ->    0.10 s (x0.94)  decode  109.9 ->  102.8 tok/s
+ALL IDENTICAL
+rc=0

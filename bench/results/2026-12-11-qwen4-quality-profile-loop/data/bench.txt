@@ -1,0 +1,45 @@
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+fix-pipe-262k DECODE {'story': 121.2, 'code': 138.2, 'explain': 144.1, 'email': 154.9, 'sql': 197.4, 'list': 137.2, 'math': 214.2, 'rust': 173.8}
+fix-pipe-262k DECODE median 149.5 mean 160.1
+fix-pipe-262k PREFILL 4000 prompt_n 4498 3950 tok/s
+fix-pipe-262k PREFILL 4000 prompt_n 4498 3910 tok/s
+fix-pipe-262k PREFILL 16000 prompt_n 17912 4986 tok/s
+fix-pipe-262k PREFILL 32000 prompt_n 35790 6127 tok/s
+fix-pipe-262k PREFILL median {4000: 3930, 16000: 4986, 32000: 6127}
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+final-6k DECODE {'story': 170.2, 'code': 200.4, 'explain': 177.1, 'email': 183.4, 'sql': 226.1, 'list': 162.3, 'math': 262.1, 'rust': 225.7}
+final-6k DECODE median 191.9 mean 200.9
+final-6k PREFILL 4000 prompt_n 4498 3980 tok/s
+final-6k PREFILL 4000 prompt_n 4498 3935 tok/s
+final-6k PREFILL 16000 prompt_n 17912 6033 tok/s
+final-6k PREFILL 32000 prompt_n 35791 6778 tok/s
+final-6k PREFILL median {4000: 3958, 16000: 6033, 32000: 6778}
+ANSWER: The capital of France is Paris. The Seine River runs through it.
+final-8k DECODE {'story': 173.1, 'code': 203.6, 'explain': 175.7, 'email': 186.5, 'sql': 229.9, 'list': 165.1, 'math': 266.0, 'rust': 229.2}
+final-8k DECODE median 195.0 mean 203.6
+final-8k PREFILL 4000 prompt_n 4497 3972 tok/s
+final-8k PREFILL 4000 prompt_n 4497 3928 tok/s
+final-8k PREFILL 16000 prompt_n 17912 5402 tok/s
+final-8k PREFILL 32000 prompt_n 35791 6420 tok/s
+final-8k PREFILL median {4000: 3950, 16000: 5402, 32000: 6420}
+reg-def DECODE {'story': 111.6, 'code': 138.7, 'explain': 155.4, 'email': 96.0, 'sql': 112.0, 'list': 134.2, 'math': 148.6, 'rust': 140.9}
+reg-def DECODE median 136.4 mean 129.7
+reg-def PREFILL 4000 prompt_n 4528 1410 tok/s
+reg-def PREFILL 4000 prompt_n 4528 1354 tok/s
+reg-def PREFILL 16000 prompt_n 17942 2792 tok/s
+reg-def PREFILL 32000 prompt_n 35820 3571 tok/s
+reg-def PREFILL median {4000: 1382, 16000: 2792, 32000: 3571}
+reg-fix-lc DECODE {'story': 93.6, 'code': 119.8, 'explain': 97.9, 'email': 106.8, 'sql': 109.8, 'list': 96.7, 'math': 122.2, 'rust': 114.3}
+reg-fix-lc DECODE median 108.3 mean 107.6
+reg-fix-lc PREFILL 4000 prompt_n 4528 1363 tok/s
+reg-fix-lc PREFILL 4000 prompt_n 4527 1313 tok/s
+reg-fix-lc PREFILL 16000 prompt_n 17942 2646 tok/s
+reg-fix-lc PREFILL 32000 prompt_n 35821 3363 tok/s
+reg-fix-lc PREFILL median {4000: 1338, 16000: 2646, 32000: 3363}
+reg-fix DECODE {'story': 93.0, 'code': 107.5, 'explain': 97.4, 'email': 105.3, 'sql': 116.7, 'list': 102.5, 'math': 133.5, 'rust': 99.1}
+reg-fix DECODE median 103.9 mean 106.9
+reg-fix PREFILL 4000 prompt_n 4527 1367 tok/s
+reg-fix PREFILL 4000 prompt_n 4528 1312 tok/s
+reg-fix PREFILL 16000 prompt_n 17942 2643 tok/s
+reg-fix PREFILL 32000 prompt_n 35821 3369 tok/s
+reg-fix PREFILL median {4000: 1340, 16000: 2643, 32000: 3369}
