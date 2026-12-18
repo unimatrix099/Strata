@@ -1,0 +1,139 @@
+{
+ "label": "fin-exact",
+ "gen": [
+  {
+   "temp": 0.0,
+   "i": 0,
+   "tps": 95.7762,
+   "n": 255,
+   "hit": 98.2138,
+   "mtp": 42.8571,
+   "pp_tps": 67.3574,
+   "pp_n": 19,
+   "sha": "03e5863bcd",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe invention of the printing press stands as one of the most transformative events in human history. While writing and manuscript culture had long dominated the transmission of knowledge, the advent of mechanical printing in the fifteenth century revolutionized how information was created, distributed, and consumed. This essay explores the origins and development of the printing press, its technological evolution, and its profound impact on society, culture, religion, science, and politics across the centuries.\n\n## Origins and Early Development\n\n### Precursors to Printing\n\nThe concept of printing predates the European printing press by centuries. In East Asia, woodblock printing was developed during the Tang dynasty (618\u2013907 CE), with the earliest known dated printed book, the *Diamond Sutra*, appearing in China in 868 CE. Chinese printers carved entire pages into wooden blocks, applied ink, and pressed paper against them to produce multiple copies. This technology spread to Korea and Japan, where it became integral to Buddhist religious texts and later to popular literature.\n\nHowever, these early printing methods had significant limitations. Woodblock printing was labor-intensive, requiring the carving of an entirely new block for each page. Errors were difficult to correct, and the process was slow for producing large"
+  },
+  {
+   "temp": 0.0,
+   "i": 1,
+   "tps": 123.171,
+   "n": 255,
+   "hit": 96.9519,
+   "mtp": 65.7025,
+   "pp_tps": 321.307,
+   "pp_n": 30,
+   "sha": "0f488daadf",
+   "text": "# LRU Cache Implementation\n\nHere's a complete LRU (Least Recently Used) cache implementation with type hints, docstrings, and a test:\n\n```python\nfrom collections import OrderedDict\nfrom typing import Generic, TypeVar, Optional\n\nK = TypeVar('K')  # Key type\nV = TypeVar('V')  # Value type\n\n\nclass LRUCache(Generic[K, V]):\n    \"\"\"\n    A Least Recently Used (LRU) cache with fixed capacity.\n\n    The cache stores key-value pairs and evicts the least recently used\n    item when the cache reaches its capacity. Both get and put operations\n    run in O(1) time complexity.\n\n    Attributes:\n        capacity: Maximum number of items the cache can hold.\n        cache: Internal OrderedDict storing the key-value pairs.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize the LRU cache with a given capacity.\n\n        Args:\n            capacity: Maximum number of items the cache can hold.\n                     Must be a positive integer.\n\n        Raises:\n            ValueError: If capacity is not positive.\n        \"\"\"\n        if capacity <= 0:\n            raise ValueError(\"Capacity must be a positive integer\")\n\n        self"
+  },
+  {
+   "temp": 0.0,
+   "i": 2,
+   "tps": 106.33,
+   "n": 255,
+   "hit": 97.568,
+   "mtp": 52.6786,
+   "pp_tps": 295.453,
+   "pp_n": 24,
+   "sha": "f51f35f2b1",
+   "text": "# How a Transformer Neural Network Processes a Sentence\n\n## Step 1: Tokenization\n\nThe raw sentence is split into **tokens** \u2014 typically subword units (e.g., \"unbelievable\" \u2192 \"un\" + \"believ\" + \"able\"). Each token is mapped to an integer ID via a vocabulary lookup. This is a deterministic preprocessing step, not part of the neural network itself.\n\n## Step 2: Embedding\n\nEach token ID is converted into a dense vector via a learned **embedding matrix** $E \\in \\mathbb{R}^{|V| \\times d}$, where $d$ is the model dimension (e.g., 512 or 768). The result is a sequence of vectors $X = [x_1, x_2, \\dots, x_n] \\in \\mathbb{R}^{n \\times d}$.\n\n## Step 3: Positional Encoding\n\nSince self-attention is permutation-invariant, the model has no inherent notion of word order. **Positional encodings** are added to the embeddings:\n\n$$X' = X + P$$\n\nwhere $P$ is either a learned matrix or the sinusoidal encoding from the original paper:\n\n$$PE_{(pos, 2i)} = \\sin\\left"
+  },
+  {
+   "temp": 0.0,
+   "i": 3,
+   "tps": 89.9151,
+   "n": 255,
+   "hit": 98.1428,
+   "mtp": 39.3939,
+   "pp_tps": 280.039,
+   "pp_n": 23,
+   "sha": "f894d11f62",
+   "text": "# The Lighthouse Keeper's Message\n\nOld Elias had kept the lighthouse at Grey Point for forty-three years. He knew its rhythms better than his own heartbeat\u2014the way the fog rolled in like a sleeping animal, the way the gulls screamed before storms, the way the sea whispered against the rocks below.\n\nOne October evening, as he was trimming the lamp, he spotted something floating in the cove: a bottle, green glass, sealed with wax.\n\nElias waded out, his boots sinking into the cold sand. The bottle was heavy with something inside. He broke the seal with his knife and pulled out a scroll of paper, brittle with age.\n\nThe message was written in a careful, looping hand:\n\n*\"To whoever finds this\u2014I am Thomas Reed, keeper of this light from 1912 to 1918. I have hidden the key to the lamp room beneath the third stone. If you are reading this, the storm has come again. Trust the light. \u2014T.R.\"*\n\nElias read it twice. Then he laughed\u2014a dry, rusty sound that echoed off the lighthouse walls.\n\n\"Forty years,\" he murmured. \"And here I thought I was the only one who talked to the"
+  },
+  {
+   "temp": 1.0,
+   "i": 0,
+   "tps": 96.5252,
+   "n": 255,
+   "hit": 98.702,
+   "mtp": 45.7895,
+   "pp_tps": 252.315,
+   "pp_n": 19,
+   "sha": "fc91837467",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe printing press ranks among the most transformative inventions in human history. Before its development, the dissemination of knowledge was slow, costly, and limited to the privileged few. The press democratized access to information, accelerated the spread of ideas, and laid the groundwork for modern civilization. This essay examines the origins, evolution, and far-reaching consequences of this revolutionary technology.\n\n## Origins and Early Development\n\n### The Chinese Foundation\n\nThe foundations of printing lie in ancient China. During the Tang dynasty (618-907 CE), woodblock printing was developed, where text and images were carved into wooden blocks and pressed onto paper. By the 11th century, during the Northern Song dynasty, the Chinese inventor **Bi Sheng** created movable type using clay characters around 1040 CE. This innovation allowed individual characters to be rearranged for different texts, representing a sophisticated conceptual leap. However, Chinese characters\u2014thousands in number\u2014made the system difficult to maintain efficiently, limiting its widespread adoption.\n\nKorean metal type emerged around the 13th century, with the famous **Jikji**, printed in 1377, standing as the oldest surviving book printed with movable metal type.\n\n### Gutenberg's Revolution\n\nThe"
+  },
+  {
+   "temp": 1.0,
+   "i": 1,
+   "tps": 121.255,
+   "n": 255,
+   "hit": 97.7523,
+   "mtp": 62.1951,
+   "pp_tps": 356.462,
+   "pp_n": 30,
+   "sha": "c70f2df427",
+   "text": "Here's a Python class implementing an LRU cache with `get` and `put`, complete with type hints, docstrings, and a small test:\n\n```python\nfrom collections import OrderedDict\nfrom typing import Generic, TypeVar\n\nK = TypeVar('K')\nV = TypeVar('V')\n\n\nclass LRUCache(Generic[K, V]):\n    \"\"\"\n    A thread-unsafe Least Recently Used (LRU) cache.\n\n    The cache stores up to `capacity` items. When the cache reaches its\n    capacity and a new item is added, the least recently used item is evicted.\n    Both `get` and `put` mark an item as most recently used.\n\n    Attributes:\n        capacity: Maximum number of items the cache can hold.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize an LRU cache with the given capacity.\n\n        Args:\n            capacity: Maximum number of items to store. Must be positive.\n\n        Raises:\n            ValueError: If capacity is not a positive integer.\n        \"\"\"\n        if capacity <= 0:\n            raise ValueError(\"Capacity must be a positive integer\")\n        self.capacity: int = capacity\n        self._cache: OrderedDict[K"
+  },
+  {
+   "temp": 1.0,
+   "i": 2,
+   "tps": 103.267,
+   "n": 255,
+   "hit": 97.9877,
+   "mtp": 51.2931,
+   "pp_tps": 301.493,
+   "pp_n": 24,
+   "sha": "ecc2fecf81",
+   "text": "# Transformer Neural Network: Sentence Processing, Step by Step\n\n## 1. Tokenization\n\nThe sentence is split into tokens using a subword tokenizer (e.g., BPE or WordPiece). This handles out-of-vocabulary words gracefully:\n\n```\n\"The transformer processes sentences.\"\n\u2192 [\"The\", \"transformer\", \"processes\", \"sentences\", \".\"]\n```\n\nEach token is then mapped to an integer ID via the tokenizer's vocabulary.\n\n## 2. Embedding Lookup\n\nEach token ID indexes a learned embedding matrix **E** \u2208 \u211d^(V\u00d7d):\n\n$$x_i = E[t_i] \\in \\mathbb{R}^d$$\n\nwhere *d* is the model dimension (e.g., 512 or 768). A learned **positional embedding** (or, in modern variants, RoPE applied at attention) is added to encode word order:\n\n$$x_i \\leftarrow x_i + p_i$$\n\nThe result is a sequence matrix **X** \u2208 \u211d^(n\u00d7d).\n\n## 3. Self-Attention (per layer)\n\nFor each layer, attention operates over the full sequence via queries, keys, and values:\n\n$$\\mathbf{Q} = \\mathbf{XW}_Q, \\quad \\mathbf{K} = \\mathbf{X"
+  },
+  {
+   "temp": 1.0,
+   "i": 3,
+   "tps": 80.5609,
+   "n": 255,
+   "hit": 98.2617,
+   "mtp": 22.7273,
+   "pp_tps": 286.368,
+   "pp_n": 23,
+   "sha": "e4f1182ef2",
+   "text": "## The Light in the Glass\n\nOld Mr. Abernathy had kept the Grayhaven lighthouse for forty-three years, and he knew every creak of its wooden stairs, every stubborn gull, every secret the fog liked to hide.\n\nOn a particularly gray October evening, as the wind began its howling and the waves clawed at the rocks below, something small struck the shore. Mr. Abernathy leaned over the rail and saw a bottle, green glass, half-buried in the wet sand.\n\nHe retrieved it with a sigh. His hands, worn and gnarled by decades at sea, struggled with the cork.\n\nInside, coiled like a sleeping serpent, was a rolled-up piece of paper. He smoothed it against the wall of his cottage.\n\n*To whoever finds this\u2014*\n\nThe message was brief and strangely formal. It spoke of a shipwrecked sailor, of provisions running low, of a promise to return.\n\nBut the date was the thing that stopped his breath.\n\nIt was dated three days from tomorrow.\n\nMr. Abernathy sat down slowly on the kitchen chair. The lighthouse clock ticked toward its appointed hour. Outside, the storm grew teeth.\n\nAt exactly three in the afternoon, a"
+  }
+ ],
+ "pp": [
+  {
+   "n": 1345,
+   "tps": 1132.63,
+   "tg": 83.3773,
+   "ttft": 1.1875
+  },
+  {
+   "n": 1287,
+   "tps": 1452.79,
+   "tg": 98.4723,
+   "ttft": 0.885884
+  },
+  {
+   "n": 6119,
+   "tps": 1637.21,
+   "tg": 91.7352,
+   "ttft": 3.73746
+  },
+  {
+   "n": 4911,
+   "tps": 1601.16,
+   "tg": 89.3836,
+   "ttft": 3.0671500000000003
+  },
+  {
+   "n": 26890,
+   "tps": 1571.25,
+   "tg": 89.9607,
+   "ttft": 17.1137
+  },
+  {
+   "n": 26638,
+   "tps": 1592.85,
+   "tg": 69.7256,
+   "ttft": 16.7235
+  }
+ ]
+}

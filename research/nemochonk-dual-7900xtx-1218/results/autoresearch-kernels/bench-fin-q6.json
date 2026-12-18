@@ -1,0 +1,139 @@
+{
+ "label": "fin-q6",
+ "gen": [
+  {
+   "temp": 0.0,
+   "i": 0,
+   "tps": 113.376,
+   "n": 255,
+   "hit": 98.4521,
+   "mtp": 48.2301,
+   "pp_tps": 67.6156,
+   "pp_n": 19,
+   "sha": "060a51a0b2",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe invention of the printing press stands as one of the most transformative events in human history. While the concept of printing existed in various forms across ancient civilizations, the development of the movable-type printing press by Johannes Gutenberg in the mid-15th century revolutionized the dissemination of knowledge, ideas, and information. This technological innovation did not merely improve upon existing methods\u2014it fundamentally altered the course of human civilization, enabling the rapid spread of ideas that would shape the Renaissance, the Reformation, the Scientific Revolution, and the modern world.\n\n## Historical Background: Precursors to the Printing Press\n\n### Early Printing Technologies\n\nLong before Gutenberg, various cultures had developed printing techniques. In China, woodblock printing emerged during the Tang dynasty (618-907 CE), with the earliest known dated printed book appearing in 868 CE\u2014the Diamond Sutra. Chinese printers carved entire pages into wooden blocks, inked them, and pressed paper against the surface. This technology spread to Korea and Japan, where it was refined and used extensively.\n\nHowever, woodblock printing had significant limitations. It was labor-intensive, required enormous storage space for blocks, and was particularly inefficient for languages with thousands of characters. The Chinese did develop movable"
+  },
+  {
+   "temp": 0.0,
+   "i": 1,
+   "tps": 133.296,
+   "n": 255,
+   "hit": 97.4156,
+   "mtp": 64.5833,
+   "pp_tps": 332.018,
+   "pp_n": 30,
+   "sha": "c761a6fbb1",
+   "text": "# LRU Cache Implementation\n\nHere's a complete LRU (Least Recently Used) cache implementation with type hints, docstrings, and a test:\n\n```python\nfrom collections import OrderedDict\nfrom typing import Generic, TypeVar, Optional\n\nK = TypeVar('K')  # Key type\nV = TypeVar('V')  # Value type\n\n\nclass LRUCache(Generic[K, V]):\n    \"\"\"\n    A Least Recently Used (LRU) cache with fixed capacity.\n\n    The cache stores key-value pairs and evicts the least recently used\n    item when the cache reaches its maximum capacity. Both get and put\n    operations run in O(1) time complexity.\n\n    Attributes:\n        capacity: Maximum number of items the cache can hold.\n        cache: Internal OrderedDict storing the key-value pairs.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize the LRU cache with a given capacity.\n\n        Args:\n            capacity: Maximum number of items the cache can hold.\n                     Must be a positive integer.\n\n        Raises:\n            ValueError: If capacity is not positive.\n        \"\"\"\n        if capacity <= 0:\n            raise ValueError(\"Capacity must be a positive integer\")\n\n       "
+  },
+  {
+   "temp": 0.0,
+   "i": 2,
+   "tps": 118.188,
+   "n": 255,
+   "hit": 98.0388,
+   "mtp": 52.5896,
+   "pp_tps": 303.499,
+   "pp_n": 24,
+   "sha": "e9887db38d",
+   "text": "# How a Transformer Neural Network Processes a Sentence\n\n## Step 1: Tokenization\n\nThe raw sentence is split into tokens using a subword tokenizer (e.g., BPE or WordPiece). For example:\n\n> \"Transformers process text efficiently\"\n\nbecomes tokens like: `[\"Trans\", \"formers\", \"process\", \"text\", \"eff\", \"iciently\"]`\n\nEach token is mapped to an integer ID via the vocabulary.\n\n## Step 2: Embedding Lookup\n\nEach token ID is converted into a dense vector using an embedding matrix **E** \u2208 \u211d^(|V| \u00d7 d_model):\n\n> **x_i = E[token_id_i]**\n\nThis produces a sequence of vectors X \u2208 \u211d^(n \u00d7 d_model), where n is the sequence length and d_model is the hidden dimension (typically 512 or 768).\n\n## Step 3: Positional Encoding\n\nSince transformers have no inherent notion of word order, positional information is added. Using sinusoidal encodings (original paper) or learned embeddings:\n\n> **X' = X + P**\n\nwhere P \u2208 \u211d^(n \u00d7 d_model) encodes each token's position.\n\n## Step 4: Self-Attention (per layer)\n\nThis is the core mechanism"
+  },
+  {
+   "temp": 0.0,
+   "i": 3,
+   "tps": 98.9954,
+   "n": 255,
+   "hit": 98.7049,
+   "mtp": 37.0787,
+   "pp_tps": 285.188,
+   "pp_n": 23,
+   "sha": "2a180868cd",
+   "text": "# The Lighthouse Keeper's Message\n\nOld Elias had kept the lighthouse at Grey Point for forty-three years. He knew every rock, every tide, every whisper of wind that swept across the water. But on a foggy October evening, as he was trimming the lamp, he found something he had never seen before: a bottle, green glass, corked tight, wedged between two stones at the base of the tower.\n\nElias turned it over in his weathered hands. Inside, a rolled strip of paper. He broke the seal and unfurled it.\n\n*\"To whoever finds this\u2014I am the last of the Merrow family. My ship went down in 1897. If you can read this, the light must shine for me. I have waited long enough.\"*\n\nElias read it twice. Then he looked out at the dark sea, where the fog pressed close like a curtain.\n\nHe thought of his wife, who had been gone twelve years. He thought of the ships that had passed safely under his light. And he thought of all the people who had ever trusted that beam to guide them home.\n\nSo he did what any good keeper would do. He polished the lamp until it blazed. He wound the mechanism. He"
+  },
+  {
+   "temp": 1.0,
+   "i": 0,
+   "tps": 97.1801,
+   "n": 255,
+   "hit": 99.0556,
+   "mtp": 38.843,
+   "pp_tps": 262.095,
+   "pp_n": 19,
+   "sha": "1dd5c1028b",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe printing press ranks among humanity's most transformative inventions. Before its arrival, the reproduction of written works required painstaking manual labor, making books rare, expensive, and accessible only to the elite. The printing press revolutionized this landscape, enabling the mass production of texts and catalyzing profound changes across religion, science, politics, and culture. This essay explores the origins of the printing press, its evolution over centuries, and its far-reaching impact on human society.\n\n## Origins and Early Development\n\n### Precursors to Modern Printing\n\nWhile Johannes Gutenberg's press of the mid-15th century is often credited as the first printing press, the concept had earlier precedents. **Woodblock printing** emerged in China during the Tang dynasty (7th\u20138th centuries), where text was carved into wooden blocks and pressed onto paper. This technique later spread to Korea and Japan. In Korea, during the Goryeo dynasty (1034), movable type made of metal was developed, representing an early attempt at systematic type-setting.\n\nThese East Asian innovations, however, faced limitations. Woodblock printing was laborious for complex character sets, and metal movable type, while more efficient, required considerable investment and skill."
+  },
+  {
+   "temp": 1.0,
+   "i": 1,
+   "tps": 134.012,
+   "n": 255,
+   "hit": 98.5166,
+   "mtp": 62.2951,
+   "pp_tps": 370.016,
+   "pp_n": 30,
+   "sha": "1eaf6600e4",
+   "text": "Here's an LRU (Least Recently Used) cache implementation with type hints, docstrings, and tests:\n\n```python\nfrom collections import OrderedDict\nfrom typing import Any, Optional\n\n\nclass LRUCache:\n    \"\"\"\n    A Least Recently Used (LRU) cache implementation.\n\n    The cache stores key-value pairs up to a specified maximum capacity.\n    When the cache is full and a new item is added, the least recently\n    accessed item is evicted. Both get and put operations maintain\n    the \"recently used\" ordering.\n\n    Attributes:\n        capacity: Maximum number of items the cache can hold.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize an empty LRU cache with the given capacity.\n\n        Args:\n            capacity: Maximum number of items the cache can hold.\n                      Must be a positive integer.\n\n        Raises:\n            ValueError: If capacity is not positive.\n        \"\"\"\n        if capacity <= 0:\n            raise ValueError(\"Capacity must be a positive integer\")\n        self.capacity: int = capacity\n        self._cache: OrderedDict[Any, Any] = OrderedDict()\n\n    def get(self, key: Any) -> Optional[Any]:\n        \"\"\"\n       "
+  },
+  {
+   "temp": 1.0,
+   "i": 2,
+   "tps": 113.561,
+   "n": 255,
+   "hit": 98.3875,
+   "mtp": 52.4887,
+   "pp_tps": 317.012,
+   "pp_n": 24,
+   "sha": "da1d8e5dc5",
+   "text": "# Transformer Neural Network: Step-by-Step Sentence Processing\n\n## Stage 1: Tokenization and Embedding\n\nThe raw sentence first goes through **tokenization**: the text is split into subword tokens (e.g., \"the transformer's attention\" \u2192 [\"the\", \"trans\", \"former\", \"'s\", \"att\", \"ention\"]). Each token gets mapped to a vocabulary index, then converted to a dense vector via an **embedding matrix** of shape (vocab_size, d_model), where d_model is the hidden dimension (typically 256\u20131024). This yields a sequence matrix X \u2208 \u211d^(n\u00d7d_model), where n is the sequence length.\n\n## Stage 2: Positional Encoding\n\nSince self-attention is permutation-invariant, positional information is injected. The classic sinusoidal encoding adds, for each position i and dimension j:\n\nPE(i, 2j) = sin(i / 10000^(2j/d_model))\nPE(i, 2j+1) = cos(i / 10000^(2j/d_model))\n\nModern models use **learned** positional embeddings or **RoPE** (Rotary Position Embeddings), which rotate the query/key vectors as a function of relative position.\n\n## Stage 3"
+  },
+  {
+   "temp": 1.0,
+   "i": 3,
+   "tps": 91.6666,
+   "n": 255,
+   "hit": 98.8812,
+   "mtp": 29.8851,
+   "pp_tps": 290.711,
+   "pp_n": 23,
+   "sha": "23f2d2fea5",
+   "text": "Once, on the windswept edge of a solitary island, there stood an old lighthouse. Its keeper, Elias, had lived there for forty years, tending the flame each evening as the sun dipped below the horizon. He was a man of few words, content in the rhythm of waves and the hum of the sea.\n\nOne blustery autumn night, as Elias climbed the spiral stairs to replace the light's wick, he noticed something gleaming in the sand below. Descending, he found a bottle, its cork sealed tight, washed up amidst the crashing foam.\n\nInside, a scroll of parchment rested, the ink still crisp. Elias carefully extracted it. The message read:\n\n*\"To whoever finds this: I am lost at sea. Please send help. \u2014 Elena\"*\n\nElias read the words twice, his heart quickening. In forty years, no one had ever written to him. No one had ever reached out across the vast, indifferent ocean.\n\nHe didn't hesitate. That very night, he signaled the mainland with his lighthouse lamp, using a pattern known to all sailors. The message was simple: *distress, location confirmed*.\n\nDays later, a small boat approached the island. Elena"
+  }
+ ],
+ "pp": [
+  {
+   "n": 1377,
+   "tps": 1223.73,
+   "tg": 103.601,
+   "ttft": 1.12525
+  },
+  {
+   "n": 1327,
+   "tps": 1500.65,
+   "tg": 129.098,
+   "ttft": 0.884284
+  },
+  {
+   "n": 4735,
+   "tps": 1678.96,
+   "tg": 91.2682,
+   "ttft": 2.8202
+  },
+  {
+   "n": 5159,
+   "tps": 1650.77,
+   "tg": 90.9921,
+   "ttft": 3.12521
+  },
+  {
+   "n": 25174,
+   "tps": 1613.1,
+   "tg": 94.0274,
+   "ttft": 15.606
+  },
+  {
+   "n": 22009,
+   "tps": 1607.03,
+   "tg": 97.9881,
+   "ttft": 13.6955
+  }
+ ]
+}

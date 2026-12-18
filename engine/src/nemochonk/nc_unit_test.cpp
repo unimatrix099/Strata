@@ -4,11 +4,13 @@
 #include "nc_engine.hpp"
 #include "nc_elastic.hpp"
 #include "nc_kernels.cuh"
+#include "nc_requant.hpp"
 #include "nc_mmproj.hpp"
 #include "nc_tekken.hpp"
 #include "nc_http_server.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <cstdio>
@@ -1684,6 +1686,51 @@ static bool test_gpu_sampling() {
     return pass;
 }
 
+// --dense-bits encoders against the engine's own GPU dequant kernels (the layout check) and the original values.
+static bool test_dense_requant_roundtrip() {
+    const int N = 96, K = 3072;
+    std::mt19937 rng(321);
+    std::normal_distribution<float> nd(0.0f, 0.02f);
+    std::vector<uint16_t> hw((size_t)N * K);
+    std::vector<float> ref((size_t)N * K);
+    for (size_t i = 0; i < hw.size(); ++i) {
+        float v = nd(rng) * ((i / 256) % 7 == 0 ? 8.0f : 1.0f);   // some blocks with a much larger range
+        if ((i / 512) % 11 == 3) v = 0.0f;                        // and some all-zero stretches
+        hw[i] = f32_to_bf16(v);
+        uint32_t u = (uint32_t)hw[i] << 16; std::memcpy(&ref[i], &u, 4);
+    }
+    bool ok = true;
+    for (int bits : {8, 6}) {
+        std::vector<uint8_t> q;
+        if (bits == 8) requant::bf16_to_q8_0(reinterpret_cast<const uint8_t*>(hw.data()), hw.size(), q);
+        else           requant::bf16_to_q6_k(reinterpret_cast<const uint8_t*>(hw.data()), hw.size(), q);
+        uint8_t* dq; float* dout;
+        cudaMalloc(&dq, q.size()); cudaMalloc(&dout, ref.size() * 4);
+        cudaMemcpy(dq, q.data(), q.size(), cudaMemcpyHostToDevice);
+        nc_dequant_to_f32(bits == 8 ? NcQuantType::Q8_0 : NcQuantType::Q6_K, dq, dout, (int64_t)ref.size(), nullptr);
+        cudaDeviceSynchronize();
+        std::vector<float> got(ref.size());
+        cudaMemcpy(got.data(), dout, ref.size() * 4, cudaMemcpyDeviceToHost);
+        double se = 0, sr = 0; int bad = 0;
+        const int sub = bits == 8 ? 32 : 16;
+        for (size_t b = 0; b < ref.size(); b += sub) {
+            float amax = 0; for (int i = 0; i < sub; ++i) amax = std::max(amax, std::fabs(ref[b + i]));
+            // Q8_0: half a step.  Q6_K: one step (the side opposite the largest element stops at q = 31) plus the
+            // int8 sub-scale's rounding, which is relative to the 256-element block's largest sub-scale.
+            float sup = 0; { const size_t s0 = b - (b % 256); for (int i = 0; i < 256; ++i) sup = std::max(sup, std::fabs(ref[s0 + i])); }
+            const float tol = (bits == 8 ? amax / 127.0f * 0.56f : amax * 0.035f + sup * 0.0045f) + 1e-12f;
+            for (int i = 0; i < sub; ++i) { const float e = got[b + i] - ref[b + i]; se += (double)e * e; sr += (double)ref[b + i] * ref[b + i]; if (std::fabs(e) > tol) bad++; }
+        }
+        const double rel = std::sqrt(se / (sr + 1e-30));
+        const bool good = bad == 0 && rel < (bits == 8 ? 0.01 : 0.04);
+        std::printf("[%s] Dense requant %s round trip through the GPU dequant: rel RMS err %.4f, %d elements beyond the format's step\n",
+                    good ? "PASS/CHECK" : "FAIL", bits == 8 ? "Q8_0" : "Q6_K", rel, bad);
+        ok &= good;
+        cudaFree(dq); cudaFree(dout);
+    }
+    return ok;
+}
+
 static bool test_wide_write_read_fused() {
     const int H = 3072, R = 3;
     std::mt19937 rng(99);
@@ -2891,8 +2938,41 @@ static bool test_prefix_split_pos() {
     return ok;
 }
 
+// NC_BENCH_GEMV=1: decode (M=1) GEMV throughput of the dense weight formats on this card, random data.
+static void bench_gemv_formats() {
+    struct Fmt { NcQuantType qt; const char* name; size_t blk_elems; size_t blk_bytes; };
+    const Fmt fmts[] = {{NcQuantType::Q8_0, "Q8_0", 32, 34}, {NcQuantType::Q6_K, "Q6_K", 256, 210}, {NcQuantType::Q5_K, "Q5_K", 256, 176},
+                        {NcQuantType::Q4_K, "Q4_K", 256, 144}, {NcQuantType::Q5_0, "Q5_0", 32, 22}, {NcQuantType::Q4_0, "Q4_0", 32, 18}};
+    const int shapes[][2] = {{18528, 3072}, {4096, 3072}, {3072, 12288}, {262144, 3072}};
+    std::mt19937 rng(5);
+    for (auto& sh : shapes) {
+        const int N = sh[0], K = sh[1];
+        std::vector<uint16_t> ha(K); for (auto& v : ha) v = f32_to_bf16((float)(rng() % 2000) / 1000.0f - 1.0f);
+        __nv_bfloat16 *dA, *dC; uint8_t* dimg; cudaMalloc(&dA, K * 2); cudaMalloc(&dC, (size_t)N * 4); cudaMalloc(&dimg, nc_act_img_col_bytes(K));
+        cudaMemcpy(dA, ha.data(), K * 2, cudaMemcpyHostToDevice);
+        nc_quant_bf16_to_act_img(dA, dimg, 1, K, nullptr);
+        for (const Fmt& f : fmts) {
+            const size_t nb = (size_t)N * (K / f.blk_elems) * f.blk_bytes;
+            std::vector<uint8_t> hw(nb); for (size_t i = 0; i < nb; i += 7) hw[i] = (uint8_t)(rng() & 0x3F);
+            uint8_t* dW; cudaMalloc(&dW, nb); cudaMemcpy(dW, hw.data(), nb, cudaMemcpyHostToDevice);
+            NcLinearWeight W; W.qtype = f.qt; W.raw = dW; W.N = N; W.K = K;
+            const int iters = N > 100000 ? 200 : 2000;
+            for (int i = 0; i < 50; ++i) nc_linear(nullptr, dA, W, dC, 1, nullptr, nullptr, dimg, nullptr, 0);
+            cudaDeviceSynchronize();
+            auto t0 = std::chrono::steady_clock::now();
+            for (int i = 0; i < iters; ++i) nc_linear(nullptr, dA, W, dC, 1, nullptr, nullptr, dimg, nullptr, 0);
+            cudaDeviceSynchronize();
+            const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / iters;
+            std::printf("[BENCH] GEMV M=1 %6dx%-5d %s: %8.1f us  %6.1f MB  %5.0f GB/s\n", N, K, f.name, us, nb / 1e6, nb / 1e3 / us);
+            cudaFree(dW);
+        }
+        cudaFree(dA); cudaFree(dC); cudaFree(dimg);
+    }
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    if (std::getenv("NC_BENCH_GEMV")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_GEMV"))); bench_gemv_formats(); return 0; }
     bool ok = true;
     { const bool r_ = test_auto_cpu_threads(); if (!r_) std::printf("[FAIL] test_auto_cpu_threads\n"); ok &= r_; }
     { const bool r_ = test_f32_to_bf16_cpu(); if (!r_) std::printf("[FAIL] test_f32_to_bf16_cpu\n"); ok &= r_; }
@@ -2919,6 +2999,7 @@ int main() {
     { const bool r_ = test_elastic_vmm(); if (!r_) std::printf("[FAIL] test_elastic_vmm\n"); ok &= r_; }
     { const bool r_ = test_eprof_peer_interleave_placement(); if (!r_) std::printf("[FAIL] test_eprof_peer_interleave_placement\n"); ok &= r_; }
     { const bool r_ = test_gpu_sampling(); if (!r_) std::printf("[FAIL] test_gpu_sampling\n"); ok &= r_; }
+    { const bool r_ = test_dense_requant_roundtrip(); if (!r_) std::printf("[FAIL] test_dense_requant_roundtrip\n"); ok &= r_; }
     { const bool r_ = test_wide_write_read_fused(); if (!r_) std::printf("[FAIL] test_wide_write_read_fused\n"); ok &= r_; }
     { const bool r_ = test_mxfp4_tc_grouped_parity(); if (!r_) std::printf("[FAIL] test_mxfp4_tc_grouped_parity\n"); ok &= r_; }
     { const bool r_ = test_mmproj_gguf(); if (!r_) std::printf("[FAIL] test_mmproj_gguf\n"); ok &= r_; }

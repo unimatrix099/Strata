@@ -105,3 +105,59 @@ experts 2.6 ms (both cards), LM head 1.0 ms, about 1,000 small launches per toke
 - Unsloth UD-Q8_K_XL and the separate Unsloth MTP file: not measured.
 - Vision (`--mmproj`) not tested here. `--elastic` cannot work on HIP.
 - Server path only handles one request at a time.
+
+## Kernel investigation (autoresearch run, 2026-12-18 evening)
+
+Question: where does a decoded token's time go with `--dense-q8`, and what can the kernels still give?
+Raw results: `results/autoresearch-kernels/`. Harness: `harness/exp.sh`, `genbench.py`, `klcheck.py`, `harness/micro/`.
+
+### Findings
+
+- **The large kernels are at the card's memory bandwidth.** Per token on the main card (no MTP, 11.2 ms):
+  Q8 dense GEMV 4.3 ms, LM head 1.0 ms, experts about 1.3 ms. In the engine they move 780-890 GB/s (a 7900 XTX
+  has about 960 GB/s). The same GEMV on a matrix that stays in the card's cache runs 3x faster
+  (`NC_BENCH_GEMV=1 nc_unit_test`), so arithmetic is not the limit: each token reads about 3.5 GB of weights that
+  cannot be cached.
+- **MXFP4 expert kernels: bandwidth-bound too.** Two other nibble decodes (a float table, `v_perm_b32`) were
+  bit-identical and not faster (`harness/micro/expert.cpp`): each additional expert costs 4 us for 3.3 MB.
+- **A kernel launch costs about 3.3 us on HIP**, however small the kernel (`harness/micro/launch.cpp`). The main
+  card runs 886 launches per token; about a third of them are kernels of 1.5-6 us.
+- **The peer card is 85% idle**, but a token's layers are sequential, so its bandwidth cannot be used for the
+  dense weights without a round trip per layer that costs what it saves.
+- Text is not reproducible across server starts even with greedy decoding (which experts sit on which device
+  depends on timing), so changes were checked with unit tests and logits, not with text hashes.
+- Logits, BF16 dense against `--dense-q8` on 6 prompts (`klcheck.py`): mean KL 0.0020, top-1 6/6. Two BF16 runs
+  against each other: mean KL 0.0059. The Q8 dense weights are inside the engine's own run-to-run noise.
+
+### Experiments
+
+Generation, greedy, 4 prompts, peer mode, `--dense-q8 1` unless noted (`genbench.py`: mean tok/s of the second pass).
+
+| # | Change | Result | Verdict |
+|---|---|---|---|
+| 0 | baseline | no MTP 88.2, MTP 103.3 (106.5 at 400 tokens) | - |
+| 1 | `--mtp-depth 4` / `5` / `--mtp-adaptive 0` | 106.5 / 98.0 / 100.0 | within noise or worse; default kept |
+| 2 | `--mtp-head-rows 131072` (drafts choose among the first half of the vocabulary) | 106.5 -> 108.6, acceptance unchanged (51%) | kept: exact, +2% |
+| 2b | `--mtp-head-rows 65536` / `32768` | 108.0 (48%) / 102.6 (45%) | acceptance drops |
+| 3 | fused stream write + read launch (72 fewer launches per token) | no MTP 88.3 -> 89.4 | kept: bit-identical, +1.2% |
+| 4 | MXFP4 expert kernel decode variants (micro-benchmark) | no change | discarded |
+| 5 | `--dense-bits 6` (dense weights as Q6_K) | no MTP 89.4 -> 99.3 | opt-in only: see below |
+
+Full real-text bench (`bench.py`, ctx 65536, MTP on):
+
+| Configuration | Greedy | Sampled | quality.py | quality2.py | Logit KL vs BF16 |
+|---|---:|---:|---:|---:|---:|
+| `--dense-q8 1` (before this run) | 101.7 | 96.6 | 29/30 | 100/150 | 0.0020 |
+| + fused launch + `--mtp-head-rows 131072` | 103.8 | 100.4 | 29/30 | - | same weights |
+| `--dense-bits 6` + both | 116.0 | 109.1 | 29/30 | 100/150 | 0.0246 (top-1 5/6) |
+
+`--dense-bits 6` is a real trade: 12% more speed for a logit KL twelve times that of Q8 (one of six prompts at
+0.11, one top-1 change). The small task checks do not see it. The encoder is plain round-to-nearest; ggml's
+error-searching Q6_K encoder would do somewhat better.
+
+### What is left
+
+- More launch fusions of the same kind (GDP conv + recurrence + norm: 64 launches; MoE memset / adds / norm:
+  about 60; ReLU into the GEMV: 32). Measured value: about 2 us per removed launch, so about 0.3 ms (3%) for all.
+- Fewer bytes is the only large lever: a proper Q6_K/Q5_K encoder with a real perplexity measurement, or a
+  smaller LM head for the verify pass (not exact).

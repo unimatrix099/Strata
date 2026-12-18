@@ -1,0 +1,21 @@
+base0-nomtp	88.2	89/88/88/88	mtp 0%	sha f2491e349d
+base0-mtp	103.3	94/119/111/88	mtp 50%	sha 3523839f59
+base0b-nomtp	88.0	89/88/88/88	mtp 0%	sha 563f57e0f4
+e1-d4	106.5	98/128/109/91	mtp 50%	sha ebd0cf8d80
+e1-d5	98.0	91/119/96/85	mtp 45%	sha 889299a34b
+e1-d3na	100.0	92/126/105/77	mtp 41%	sha 7a3421bdd8
+e2-h131072	107.6	99/132/112/88	mtp 51%	sha 218201045f
+e2-h65536	108.0	98/135/112/86	mtp 48%	sha 4998b4abad
+e2-h32768	102.6	90/121/111/88	mtp 45%	sha e4286e393d
+e2b-base	106.5	92/133/116/86	mtp 52%	sha caac6e6d2d
+e2b-h131k	108.6	100/132/108/95	mtp 51%	sha a15e52f644
+e2b-h98k	107.8	94/134/116/87	mtp 50%	sha c4ebf746c2
+e2b-h131k-d4	109.0	94/138/113/91	mtp 50%	sha 27a1b0f1c2
+e3-fusewide-nomtp	89.4	90/89/89/90	mtp 0%	sha 0b352b9ded
+e3-nofuse-nomtp	88.3	89/89/88/88	mtp 0%	sha 42a5255062
+e5-q6-nomtp	99.3	100/99/99/99	mtp 0%	sha 54d73de27f
+SUMMARY fin-exact: greedy 103.8 t/s | sampled 100.4 t/s | prompts 1345:1133 1287:1453 6119:1637 4911:1601 26890:1571 26638:1593
+QUALITY fin-exact: 29/30
+SUMMARY fin-q6: greedy 116.0 t/s | sampled 109.1 t/s | prompts 1377:1224 1327:1501 4735:1679 5159:1651 25174:1613 22009:1607
+QUALITY fin-q6: 29/30
+QUALITY2 fin-q6: 100/150  (mult 1 missed of 60, expr 49 of 50, add 0 of 40)

@@ -33,6 +33,7 @@ struct NcEngineOpts {
     double peer_reserve_gib = -1.0;     // <0 = vram_reserve_gib; VRAM headroom on the --peer-device card (e.g. the card driving a display)
     int mtp_head_rows = 0;              // MTP drafts: argmax over the first N vocabulary rows only (0 = all). Drafts are verified, so output is unchanged
     bool fuse_wide = true;              // one launch for a stream write and the read+RMSNorm after it (bit-identical)
+    int dense_bits = 0;                 // GGUF: re-quantize BF16 dense linear weights at load: 8 = Q8_0, 6 = Q6_K (0 = keep BF16)
     bool dense_q8 = false;              // GGUF: re-quantize BF16 dense linear weights to Q8_0 at load (half the bytes read per decoded token)
     double vram_experts_cap_gib = -1.0; // <0 = use all remaining VRAM after dense+KV+scratch
     int cpu_threads = 0;                // 0 = auto

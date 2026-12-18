@@ -1,0 +1,14 @@
+prompt 0: top-1 p=0.732 | noise KL 0.00020 top1 same True | q8 KL 0.00237 top1 same True
+prompt 1: top-1 p=0.997 | noise KL 0.00000 top1 same True | q8 KL 0.00001 top1 same True
+prompt 2: top-1 p=0.437 | noise KL 0.02948 top1 same True | q8 KL 0.00488 top1 same True
+prompt 3: top-1 p=0.681 | noise KL 0.00290 top1 same True | q8 KL 0.00054 top1 same True
+prompt 4: top-1 p=0.312 | noise KL 0.00028 top1 same True | q8 KL 0.00105 top1 same True
+prompt 5: top-1 p=0.306 | noise KL 0.00250 top1 same True | q8 KL 0.00306 top1 same True
+MEAN noise KL 0.00589 | q8 KL 0.00198 | top-1 agreement q8 6/6
+prompt 0: top-1 p=0.732 | q8 KL 0.00237 | q6 KL 0.02233 top1 same True
+prompt 1: top-1 p=0.997 | q8 KL 0.00001 | q6 KL 0.00005 top1 same True
+prompt 2: top-1 p=0.437 | q8 KL 0.00488 | q6 KL 0.10901 top1 same True
+prompt 3: top-1 p=0.681 | q8 KL 0.00054 | q6 KL 0.00422 top1 same True
+prompt 4: top-1 p=0.312 | q8 KL 0.00105 | q6 KL 0.00975 top1 same False
+prompt 5: top-1 p=0.306 | q8 KL 0.00306 | q6 KL 0.00241 top1 same True
+MEAN q8 KL 0.00198 | q6 KL 0.02463 | top-1 agreement q6 5/6
