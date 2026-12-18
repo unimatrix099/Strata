@@ -3877,7 +3877,7 @@ bool NcEngine::load(const NcEngineOpts& opts, std::string& err) {
         NC_CUDA_CHECK(cudaSetDevice(p.dev_id));
         size_t p_free = 0, p_tot = 0;
         cudaMemGetInfo(&p_free, &p_tot);
-        size_t p_reserve = (size_t)(opts.vram_reserve_gib * 1024.0 * 1024.0 * 1024.0);
+        size_t p_reserve = (size_t)((opts.peer_reserve_gib >= 0.0 ? opts.peer_reserve_gib : opts.vram_reserve_gib) * 1024.0 * 1024.0 * 1024.0);
         size_t p_avail = (p_free > p_reserve) ? (p_free - p_reserve) : 0;
         if (opts.vram_experts_cap_gib >= 0.0) {
             size_t cap_b = (size_t)(opts.vram_experts_cap_gib * 1024.0 * 1024.0 * 1024.0);

@@ -122,6 +122,7 @@ void print_usage() {
         "  --chunk N              Prefill chunk size (default: 0 = auto 256..4096)\n"
         "  --vram-experts-gb F    Cap VRAM expert cache per GPU in GiB (-1 = auto fill)\n"
         "  --vram-reserve-gb F    VRAM headroom per GPU in GiB (default: 0.375)\n"
+        "  --peer-reserve-gb F    VRAM headroom on the --peer-device card in GiB (default: same as --vram-reserve-gb)\n"
         "  --elastic 0|1          Enable CUDA VMM elastic KV <-> experts VRAM borrowing (default: 0)\n"
         "  --kv-init N            Initial mapped KV tokens when --elastic 1 (default: 4096)\n"
         "  --kv bf16|q8_0|q4_0    DSA K/V cache quantization format (default: bf16)\n"
@@ -582,6 +583,7 @@ int main(int argc, char** argv) {
         else if (a == "--chunk") opts.max_chunk = std::max(0, std::atoi(nx().c_str()));
         else if (a == "--vram-experts-gb") opts.vram_experts_cap_gib = std::atof(nx().c_str());
         else if (a == "--vram-reserve-gb") opts.vram_reserve_gib = std::atof(nx().c_str());
+        else if (a == "--peer-reserve-gb") opts.peer_reserve_gib = std::atof(nx().c_str());
         else if (a == "--elastic") {
             const std::string v = nx();
             opts.elastic = (v == "1" || v == "on" || v == "true");
