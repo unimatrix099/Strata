@@ -4561,6 +4561,33 @@ bool NcEngine::forward_input_impl(const int* token_ids, const uint16_t* emb_bf16
 
             const int b0 = placement_.block_start[(size_t)gi];
             const int b1 = placement_.block_end[(size_t)gi];
+            // A stream write is held back until the read that follows it, so the two go out as one launch
+            // (opts_.fuse_wide; the result is bit-identical).  flush_wide() issues a held write on its own.
+            struct { bool on = false; const __nv_bfloat16* upd = nullptr; const __nv_bfloat16* extra = nullptr;
+                     const float* wl = nullptr; const float* rl = nullptr; } pw;
+            const bool pbw = cfg_.is_gguf;
+            auto flush_wide = [&]() {
+                if (!pw.on) return;
+                nc_wide_write(g.d_streams, pw.upd, pw.extra, pw.wl, pw.rl, cfg_.wide_max_forget, chunk, H, R, g.stream, pbw);
+                pw.on = false;
+            };
+            auto wide_write = [&](const __nv_bfloat16* upd, const __nv_bfloat16* extra, const float* wl, const float* rl) {
+                flush_wide();
+                if (!opts_.fuse_wide) {
+                    nc_wide_write(g.d_streams, upd, extra, wl, rl, cfg_.wide_max_forget, chunk, H, R, g.stream, pbw);
+                    return;
+                }
+                pw.on = true; pw.upd = upd; pw.extra = extra; pw.wl = wl; pw.rl = rl;
+            };
+            auto wide_read = [&](const float* read_logit, const __nv_bfloat16* norm_w, __nv_bfloat16* out, uint8_t* q8) {
+                if (pw.on && nc_wide_write_read_rmsnorm(g.d_streams, pw.upd, pw.extra, pw.wl, pw.rl, cfg_.wide_max_forget, pbw,
+                                                        read_logit, norm_w, out, chunk, H, R, cfg_.norm_eps, g.stream, pbw, q8)) {
+                    pw.on = false;
+                    return;
+                }
+                flush_wide();
+                nc_wide_read_rmsnorm(g.d_streams, read_logit, norm_w, out, chunk, H, R, cfg_.norm_eps, g.stream, pbw, q8);
+            };
             for (int b = b0; b < b1; ++b) {
                 auto& bw = impl_->blocks[(size_t)b];
                 const auto& spec = bw.spec;
@@ -4571,16 +4598,12 @@ bool NcEngine::forward_input_impl(const int* token_ids, const uint16_t* emb_bf16
                 if (spec.ffn == FfnKind::MOE) {
                     uint8_t* sc_q8 = (dec_q8 && (nc_qtype_is_kquant(bw.moe.gate.qtype) || nc_qtype_is_kquant(bw.moe.down_proj.qtype)))
                                      ? g.d_act_q8 : nullptr;
-                    nc_wide_read_rmsnorm(g.d_streams, bw.moe.d_shortcut_read_logit,
-                                         bw.moe.shortcut_pre_norm, g.d_shortcut,
-                                         chunk, H, R, cfg_.norm_eps, g.stream, pb, sc_q8);
+                    wide_read(bw.moe.d_shortcut_read_logit, bw.moe.shortcut_pre_norm, g.d_shortcut, sc_q8);
                     impl_->queue_moe_router(g, bw.moe, cfg_, g.d_shortcut, chunk, sc_q8);
                 }
 
                 uint8_t* attn_q8 = dec_q8 ? g.d_act_q8 : nullptr;
-                nc_wide_read_rmsnorm(g.d_streams, bw.attn_conn.d_read_logit,
-                                     bw.attn_norm, g.d_normed,
-                                     chunk, H, R, cfg_.norm_eps, g.stream, pb, attn_q8);
+                wide_read(bw.attn_conn.d_read_logit, bw.attn_norm, g.d_normed, attn_q8);
                 if (spec.mixer == MixerKind::GDP) {
                     impl_->run_gdp_mixer(g, bw.gdp, impl_->gdp_states[(size_t)spec.gdp_idx],
                                          cfg_, g.d_normed, g.d_mixer_out, chunk, attn_q8);
@@ -4589,43 +4612,35 @@ bool NcEngine::forward_input_impl(const int* token_ids, const uint16_t* emb_bf16
                                          cfg_, g.d_normed, g.d_mixer_out, cur_pos_, chunk, attn_q8);
                 }
 
-                nc_wide_write(g.d_streams, g.d_mixer_out, nullptr,
-                              bw.attn_conn.d_write_logit, bw.attn_conn.d_ret_logit,
-                              cfg_.wide_max_forget, chunk, H, R, g.stream, pb);
+                wide_write(g.d_mixer_out, nullptr, bw.attn_conn.d_write_logit, bw.attn_conn.d_ret_logit);
 
                 if (spec.ffn == FfnKind::DENSE) {
                     uint8_t* ffn_q8 = (dec_q8 && nc_qtype_is_kquant(bw.dense.w1.qtype)) ? g.d_act_q8 : nullptr;
-                    nc_wide_read_rmsnorm(g.d_streams, bw.ffn_conn.d_read_logit,
-                                         bw.ffn_norm, g.d_ffn_in,
-                                         chunk, H, R, cfg_.norm_eps, g.stream, pb, ffn_q8);
+                    wide_read(bw.ffn_conn.d_read_logit, bw.ffn_norm, g.d_ffn_in, ffn_q8);
                     nc_linear(g.cublas, g.d_ffn_in, bw.dense.w1, g.d_dense_inter, chunk, g.d_fp8_deq, g.stream, ffn_q8, g.d_act_q8, g.fp8_deq_elems);
                     uint8_t* dinter_q8 = (dec_q8 && nc_qtype_is_kquant(bw.dense.w2.qtype)) ? g.d_act_q8 : nullptr;
                     nc_clamped_relu2_inplace(g.d_dense_inter, (int64_t)chunk * cfg_.hidden_dim, cfg_.clamp_scale, g.stream, dinter_q8, cfg_.hidden_dim);
                     nc_linear(g.cublas, g.d_dense_inter, bw.dense.w2, g.d_ffn_out, chunk, g.d_fp8_deq, g.stream, dinter_q8, g.d_act_q8, g.fp8_deq_elems);
-                    nc_wide_write(g.d_streams, g.d_ffn_out, nullptr,
-                                  bw.ffn_conn.d_write_logit, bw.ffn_conn.d_ret_logit,
-                                  cfg_.wide_max_forget, chunk, H, R, g.stream, pb);
+                    wide_write(g.d_ffn_out, nullptr, bw.ffn_conn.d_write_logit, bw.ffn_conn.d_ret_logit);
                 } else if (spec.ffn == FfnKind::MOE) {
                     uint8_t* ffn_q8 = (dec_q8 && nc_qtype_is_kquant(bw.moe.shared_w1.qtype)) ? g.d_act_q8 : nullptr;
-                    nc_wide_read_rmsnorm(g.d_streams, bw.ffn_conn.d_read_logit,
-                                         bw.ffn_norm, g.d_ffn_in,
-                                         chunk, H, R, cfg_.norm_eps, g.stream, pb, ffn_q8);
+                    wide_read(bw.ffn_conn.d_read_logit, bw.ffn_norm, g.d_ffn_in, ffn_q8);
                     impl_->queue_moe_shared(g, bw.moe, cfg_, g.d_ffn_in, g.d_shared_out, chunk, ffn_q8);
                     impl_->sync_and_dispatch_moe(g, bw.moe, cfg_, chunk,
                                                  opts_.shortcut_overlap, opts_.promote_thresh,
                                                  stats_, moe_plan);
                     impl_->finish_moe_routed(g, bw.moe, cfg_, g.d_routed_out, chunk, stats_, moe_plan);
-                    nc_wide_write(g.d_streams, g.d_routed_out, g.d_shared_out,
-                                  bw.ffn_conn.d_write_logit, bw.ffn_conn.d_ret_logit,
-                                  cfg_.wide_max_forget, chunk, H, R, g.stream, pb);
+                    wide_write(g.d_routed_out, g.d_shared_out, bw.ffn_conn.d_write_logit, bw.ffn_conn.d_ret_logit);
                 }
 
                 if (do_dump && done == 0 && (b <= 5 || b == cfg_.num_blocks() - 1)) {
+                    flush_wide();
                     char fn[256];
                     std::snprintf(fn, sizeof(fn), "%s/block_%02d_streams.bin", opts_.dump_taps_dir.c_str(), b);
                     impl_->dump_f32_device(gi, g.d_streams, (size_t)chunk * R * H, fn);
                 }
             }
+            flush_wide();   // the streams leave this card (or go to the readout) complete
         }
 
         const bool had_prev = (cur_pos_ > 0);
@@ -4788,8 +4803,16 @@ bool NcEngine::step_mtp_impl(int last_token, int depth, const NcSamplingParams* 
             impl_->run_mtp_step(gl, cfg_, cur_tok, cur_h, gl.d_final_h,
                                 opts_.shortcut_overlap, opts_.promote_thresh, stats_, d > 0);
             cur_h = gl.d_final_h;
-            nc_linear_f32(gl.cublas, gl.d_final_h, gl.output_w, gl.d_logits, 1, gl.d_fp8_deq, gl.stream, nullptr, gl.d_act_q8, gl.fp8_deq_elems);
-            nc_argmax_f32(gl.d_logits, cfg_.vocab_size, gl.d_argmax_id, gl.d_argmax_val, gl.stream);
+            // A draft is only a guess that the verify pass checks against the full head: a head over the first
+            // rows of the vocabulary (the frequent tokens) costs that fraction of the head's memory traffic.
+            NcLinearWeight draft_w = gl.output_w;
+            int draft_rows = cfg_.vocab_size;
+            if (opts_.mtp_head_rows > 0 && opts_.mtp_head_rows < cfg_.vocab_size) {
+                draft_rows = std::max(1024, opts_.mtp_head_rows) & ~7;
+                draft_w.N = draft_rows;
+            }
+            nc_linear_f32(gl.cublas, gl.d_final_h, draft_w, gl.d_logits, 1, gl.d_fp8_deq, gl.stream, nullptr, gl.d_act_q8, gl.fp8_deq_elems);
+            nc_argmax_f32(gl.d_logits, draft_rows, gl.d_argmax_id, gl.d_argmax_val, gl.stream);
             int pred = 0;
             cudaMemcpyAsync(&pred, gl.d_argmax_id, sizeof(int32_t), cudaMemcpyDeviceToHost, gl.stream);
             cudaStreamSynchronize(gl.stream);

@@ -51,6 +51,16 @@ void nc_wide_write(float* streams, const __nv_bfloat16* update,
                    float max_forget, int T, int H, int R, cudaStream_t stream,
                    bool prebaked = false);
 
+// The write and the read+RMSNorm that follows it in one launch (bit-identical to the two calls). Returns false, having
+// done nothing, when the shape is not the float4 fast path: the caller then makes the two calls.
+bool nc_wide_write_read_rmsnorm(float* streams, const __nv_bfloat16* update,
+                                const __nv_bfloat16* extra_update,
+                                const float* d_write_param, const float* d_ret_param,
+                                float max_forget, bool wr_prebaked,
+                                const float* d_read_param, const __nv_bfloat16* norm_w, __nv_bfloat16* out,
+                                int T, int H, int R, float eps, cudaStream_t stream, bool rd_prebaked,
+                                uint8_t* out_act_q8);
+
 // ---- Norms, Activations, Elementwise & Fused Projection Splitters ----
 void nc_rmsnorm_bf16(const __nv_bfloat16* in, const __nv_bfloat16* w,
                      __nv_bfloat16* out, int T, int H, float eps, cudaStream_t stream);

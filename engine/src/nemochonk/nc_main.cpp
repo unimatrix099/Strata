@@ -123,6 +123,9 @@ void print_usage() {
         "  --vram-experts-gb F    Cap VRAM expert cache per GPU in GiB (-1 = auto fill)\n"
         "  --vram-reserve-gb F    VRAM headroom per GPU in GiB (default: 0.375)\n"
         "  --peer-reserve-gb F    VRAM headroom on the --peer-device card in GiB (default: same as --vram-reserve-gb)\n"
+        "  --mtp-head-rows N      MTP drafts pick their token among the first N vocabulary rows only (0 = all): a cheaper\n"
+        "                         draft head; the verify pass still uses the full head, so the output does not change\n"
+        "  --fuse-wide 0|1        One kernel launch for a stream write and the read that follows it (default 1; same result)\n"
         "  --dense-q8 0|1         GGUF: re-quantize BF16 dense weights to Q8_0 at load: about half the dense bytes per\n"
         "                         decoded token, at Q8_0 precision (default 0)\n"
         "  --elastic 0|1          Enable CUDA VMM elastic KV <-> experts VRAM borrowing (default: 0)\n"
@@ -587,6 +590,8 @@ int main(int argc, char** argv) {
         else if (a == "--vram-reserve-gb") opts.vram_reserve_gib = std::atof(nx().c_str());
         else if (a == "--peer-reserve-gb") opts.peer_reserve_gib = std::atof(nx().c_str());
         else if (a == "--dense-q8") opts.dense_q8 = (std::atoi(nx().c_str()) != 0);
+        else if (a == "--mtp-head-rows") opts.mtp_head_rows = std::atoi(nx().c_str());
+        else if (a == "--fuse-wide") opts.fuse_wide = (std::atoi(nx().c_str()) != 0);
         else if (a == "--elastic") {
             const std::string v = nx();
             opts.elastic = (v == "1" || v == "on" || v == "true");

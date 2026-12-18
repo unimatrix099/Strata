@@ -1684,6 +1684,49 @@ static bool test_gpu_sampling() {
     return pass;
 }
 
+static bool test_wide_write_read_fused() {
+    const int H = 3072, R = 3;
+    std::mt19937 rng(99);
+    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+    bool ok = true;
+    for (int T : {1, 3}) for (int with_extra = 0; with_extra < 2; ++with_extra) for (int with_q8 = 0; with_q8 < 2; ++with_q8) {
+        std::vector<float> hs((size_t)T * R * H), hwp(3), hrp(3), hfp(3);
+        std::vector<uint16_t> hu((size_t)T * H), he((size_t)T * H), hnw(H);
+        for (auto& v : hs) v = dist(rng);
+        for (auto& v : hu) v = f32_to_bf16(dist(rng));
+        for (auto& v : he) v = f32_to_bf16(dist(rng));
+        for (auto& v : hnw) v = f32_to_bf16(0.5f + 0.5f * std::abs(dist(rng)));
+        for (int i = 0; i < 3; ++i) { hwp[i] = 0.5f + 0.5f * std::abs(dist(rng)); hrp[i] = 0.9f + 0.1f * std::abs(dist(rng)); hfp[i] = 0.3f + 0.3f * std::abs(dist(rng)); }
+        const size_t q8b = (size_t)T * nc_act_img_col_bytes(H);
+        float *ds_a, *ds_b, *dwp, *drp, *dfp; __nv_bfloat16 *du, *de, *dnw, *do_a, *do_b; uint8_t *dq_a, *dq_b;
+        cudaMalloc(&ds_a, hs.size() * 4); cudaMalloc(&ds_b, hs.size() * 4); cudaMalloc(&dwp, 12); cudaMalloc(&drp, 12); cudaMalloc(&dfp, 12);
+        cudaMalloc(&du, hu.size() * 2); cudaMalloc(&de, he.size() * 2); cudaMalloc(&dnw, H * 2);
+        cudaMalloc(&do_a, (size_t)T * H * 2); cudaMalloc(&do_b, (size_t)T * H * 2); cudaMalloc(&dq_a, q8b); cudaMalloc(&dq_b, q8b);
+        cudaMemcpy(ds_a, hs.data(), hs.size() * 4, cudaMemcpyHostToDevice); cudaMemcpy(ds_b, hs.data(), hs.size() * 4, cudaMemcpyHostToDevice);
+        cudaMemcpy(dwp, hwp.data(), 12, cudaMemcpyHostToDevice); cudaMemcpy(drp, hrp.data(), 12, cudaMemcpyHostToDevice); cudaMemcpy(dfp, hfp.data(), 12, cudaMemcpyHostToDevice);
+        cudaMemcpy(du, hu.data(), hu.size() * 2, cudaMemcpyHostToDevice); cudaMemcpy(de, he.data(), he.size() * 2, cudaMemcpyHostToDevice);
+        cudaMemcpy(dnw, hnw.data(), H * 2, cudaMemcpyHostToDevice);
+        cudaMemset(dq_a, 0, q8b); cudaMemset(dq_b, 0, q8b);
+        const __nv_bfloat16* ex = with_extra ? de : nullptr;
+        nc_wide_write(ds_a, du, ex, dwp, drp, 0.1f, T, H, R, nullptr, true);
+        nc_wide_read_rmsnorm(ds_a, dfp, dnw, do_a, T, H, R, 1e-5f, nullptr, true, with_q8 ? dq_a : nullptr);
+        const bool fused = nc_wide_write_read_rmsnorm(ds_b, du, ex, dwp, drp, 0.1f, true, dfp, dnw, do_b, T, H, R, 1e-5f, nullptr, true, with_q8 ? dq_b : nullptr);
+        cudaDeviceSynchronize();
+        std::vector<float> ra(hs.size()), rb(hs.size()); std::vector<uint16_t> oa((size_t)T * H), ob((size_t)T * H); std::vector<uint8_t> qa(q8b), qb(q8b);
+        cudaMemcpy(ra.data(), ds_a, hs.size() * 4, cudaMemcpyDeviceToHost); cudaMemcpy(rb.data(), ds_b, hs.size() * 4, cudaMemcpyDeviceToHost);
+        cudaMemcpy(oa.data(), do_a, oa.size() * 2, cudaMemcpyDeviceToHost); cudaMemcpy(ob.data(), do_b, ob.size() * 2, cudaMemcpyDeviceToHost);
+        cudaMemcpy(qa.data(), dq_a, q8b, cudaMemcpyDeviceToHost); cudaMemcpy(qb.data(), dq_b, q8b, cudaMemcpyDeviceToHost);
+        const bool same = fused && std::memcmp(ra.data(), rb.data(), hs.size() * 4) == 0 && std::memcmp(oa.data(), ob.data(), oa.size() * 2) == 0 &&
+                          std::memcmp(qa.data(), qb.data(), q8b) == 0;
+        if (!same) std::printf("[FAIL] fused wide write+read (T=%d extra=%d q8=%d): fused=%d, not bit-identical\n", T, with_extra, with_q8, (int)fused);
+        ok &= same;
+        cudaFree(ds_a); cudaFree(ds_b); cudaFree(dwp); cudaFree(drp); cudaFree(dfp); cudaFree(du); cudaFree(de); cudaFree(dnw);
+        cudaFree(do_a); cudaFree(do_b); cudaFree(dq_a); cudaFree(dq_b);
+    }
+    if (ok) std::printf("[PASS/CHECK] Fused WideResidual write + read+RMSNorm: bit-identical streams, output and Q8_1 image (T=1,3)\n");
+    return ok;
+}
+
 static bool test_mxfp4_tc_grouped_parity() {
 #if defined(STRATA_USE_HIP)
     std::printf("[PASS/CHECK] MXFP4 Grouped WMMA TC: skipped on HIP (no WMMA; the engine keeps the SIMT grouped kernels)\n");
@@ -2876,6 +2919,7 @@ int main() {
     { const bool r_ = test_elastic_vmm(); if (!r_) std::printf("[FAIL] test_elastic_vmm\n"); ok &= r_; }
     { const bool r_ = test_eprof_peer_interleave_placement(); if (!r_) std::printf("[FAIL] test_eprof_peer_interleave_placement\n"); ok &= r_; }
     { const bool r_ = test_gpu_sampling(); if (!r_) std::printf("[FAIL] test_gpu_sampling\n"); ok &= r_; }
+    { const bool r_ = test_wide_write_read_fused(); if (!r_) std::printf("[FAIL] test_wide_write_read_fused\n"); ok &= r_; }
     { const bool r_ = test_mxfp4_tc_grouped_parity(); if (!r_) std::printf("[FAIL] test_mxfp4_tc_grouped_parity\n"); ok &= r_; }
     { const bool r_ = test_mmproj_gguf(); if (!r_) std::printf("[FAIL] test_mmproj_gguf\n"); ok &= r_; }
     { const bool r_ = test_dsa_indexer_tc_parity(); if (!r_) std::printf("[FAIL] test_dsa_indexer_tc_parity\n"); ok &= r_; }
