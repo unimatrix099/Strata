@@ -1097,7 +1097,18 @@ static constexpr uint64_t iq1s_grid[2048] = {
     0x010101010101ffff, 0x010101010101ff01, 0x01010101010101ff, 0x0101010101010101,
 };
 
-#ifdef __CUDACC__
+#if defined(STRATA_USE_HIP)
+// HIP: device code reads the constexpr tables directly.
+#define c_iq2xxs_grid iq2xxs_grid
+#define c_iq2xs_grid iq2xs_grid
+#define c_iq2s_grid iq2s_grid
+#define c_iq3xxs_grid iq3xxs_grid
+#define c_iq3s_grid iq3s_grid
+#define c_kvalues_iq4nl kvalues_iq4nl
+#define c_ksigns_iq2xs ksigns_iq2xs
+#define c_kmask_iq2xs kmask_iq2xs
+#define c_iq1s_grid iq1s_grid
+#elif defined(__CUDACC__)
 static __constant__ uint64_t c_iq2xxs_grid[256] = {
     0x0808080808080808, 0x080808080808082b, 0x0808080808081919, 0x0808080808082b08,
     0x0808080808082b2b, 0x0808080808190819, 0x0808080808191908, 0x08080808082b0808,

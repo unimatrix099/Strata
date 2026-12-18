@@ -3,6 +3,14 @@
 // MXFP4 + Strata S4_K/S3_K/S2_K routed experts, GDP, DSA MQA, Wide Residual, MTP).
 #include "nc_engine.hpp"
 #include "nc_elastic.hpp"
+
+// The 64-token grouped MXFP4 expert kernels are WMMA tensor-core code: on HIP their bodies are empty, so the grouped
+// prefill must stay on the SIMT kernels (and their smaller groups) there.
+#if defined(STRATA_USE_HIP)
+static constexpr bool kNcMxfp4GroupedTc = false;
+#else
+static constexpr bool kNcMxfp4GroupedTc = true;
+#endif
 #define NC_MMPROJ_STB_IMPL
 #include "nc_mmproj.hpp"
 #include "strata/spec/suffix_drafter.hpp"
@@ -2456,7 +2464,7 @@ struct NcEngine::Impl {
                 }
                 for (const auto& kv : hot) plan.promote_candidates.push_back(kv.second);
             }
-            const bool mxfp4_tc_shape = (!m.slices.empty() && m.slices[0].fmt == ExpertFmt::MXFP4 &&
+            const bool mxfp4_tc_shape = (kNcMxfp4GroupedTc && !m.slices.empty() && m.slices[0].fmt == ExpertFmt::MXFP4 &&
                                          (cfg.expert_latent_dim & 31) == 0 && (cfg.expert_hidden_dim & 31) == 0);
             const size_t base_gpu_g = (cfg.expert_latent_dim > 1024) ? 4 : 8;
             const size_t max_gpu_g  = (T >= 32 && g.sm_version >= 80 && mxfp4_tc_shape) ? 64 : base_gpu_g;
@@ -2673,7 +2681,7 @@ struct NcEngine::Impl {
                         peer.d_latent_in, p_grps, plan.n_peer_groups,
                         p_toks, p_wts, peer.d_moe_inter, peer.d_latent_accum,
                         L, cfg.expert_hidden_dim, cfg.clamp_scale, peer.stream,
-                        (T >= 32 && peer.sm_version >= 80 && !m.slices.empty() && m.slices[0].fmt == ExpertFmt::MXFP4));
+                        (kNcMxfp4GroupedTc && T >= 32 && peer.sm_version >= 80 && !m.slices.empty() && m.slices[0].fmt == ExpertFmt::MXFP4));
                 }
             }
             if (peer_direct_signal) {
@@ -2754,13 +2762,13 @@ struct NcEngine::Impl {
                     g.d_latent_in, dg_grps, plan.n_gpu_groups,
                     dg_toks, dg_wts, g.d_moe_inter, g.d_latent_accum,
                     L, I, cfg.clamp_scale, g.stream,
-                    (T >= 32 && g.sm_version >= 80 && !m.slices.empty() && m.slices[0].fmt == ExpertFmt::MXFP4));
+                    (kNcMxfp4GroupedTc && T >= 32 && g.sm_version >= 80 && !m.slices.empty() && m.slices[0].fmt == ExpertFmt::MXFP4));
             }
         }
 
         // Stream cold host-RAM experts over PCIe into ping-pong GPU staging and run on WMMA TC (overlaps with Peer GPU!)
         if (!plan.cold_pcie.empty()) {
-            const bool mxfp4_tc_shape = (!m.is_kquant && (L & 31) == 0 && (I & 31) == 0);
+            const bool mxfp4_tc_shape = (kNcMxfp4GroupedTc && !m.is_kquant && (L & 31) == 0 && (I & 31) == 0);
             const size_t max_cg = m.is_kquant ? ((L > 1024) ? 4u : 8u) : (mxfp4_tc_shape ? 64u : 8u);
             const int n_total = (int)plan.cold_pcie.size();
             for (int base = 0; base < n_total; base += g.cold_stage_slots) {

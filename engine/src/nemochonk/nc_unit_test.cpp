@@ -1685,6 +1685,10 @@ static bool test_gpu_sampling() {
 }
 
 static bool test_mxfp4_tc_grouped_parity() {
+#if defined(STRATA_USE_HIP)
+    std::printf("[PASS/CHECK] MXFP4 Grouped WMMA TC: skipped on HIP (no WMMA; the engine keeps the SIMT grouped kernels)\n");
+    return true;
+#endif
     if (!nc_device_has_bf16_tc(0)) {
         std::printf("[PASS/CHECK] MXFP4 Grouped WMMA TC: skipped on sm_%d (< sm_80)\n", nc_device_sm_version(0));
         return true;
@@ -2847,42 +2851,42 @@ static bool test_prefix_split_pos() {
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     bool ok = true;
-    ok &= test_auto_cpu_threads();
-    ok &= test_f32_to_bf16_cpu();
-    ok &= test_mxfp4_cpu_gpu_parity();
-    ok &= test_grouped_gpu_vs_cpu_mxfp4();
-    ok &= test_gdp_recurrence_parity();
-    ok &= test_gdp_warp_fast_paths();
-    ok &= test_gdp_wy_prefill_parity();
-    ok &= test_dsa_radix_topk_and_mqa();
-    ok &= test_fp8_block32_linear();
-    ok &= test_prefill_bf16_f16_linear();
-    ok &= test_grouped_cpu_mxfp4();
-    ok &= test_sk_gpu_vs_cpu_parity();
-    ok &= test_parallel_moe_router();
-    ok &= test_kquant_cuda_and_cpu_parity();
-    ok &= test_fused_q8_epilogues();
-    ok &= test_mqa16_and_256k_dsa_topk();
-    ok &= test_mqa_tiled_tc_parity();
-    ok &= test_peer_direct_signal_mxfp4();
-    ok &= test_q8_1_subnormal_zero();
-    ok &= test_mxfp4_w1_grouped_non_mult16();
-    ok &= test_router_topk_nonfinite_logits();
-    ok &= test_prefix_kv_invalidation();
-    ok &= test_elastic_vmm();
-    ok &= test_eprof_peer_interleave_placement();
-    ok &= test_gpu_sampling();
-    ok &= test_mxfp4_tc_grouped_parity();
-    ok &= test_mmproj_gguf();
-    ok &= test_dsa_indexer_tc_parity();
-    ok &= test_dense_bf16_prefill_cache();
-    ok &= test_dsa_kv_quant_parity();
-    ok &= test_mtp_spec_sampling_single_step();
-    ok &= test_mtp_spec_sampling_chain();
-    ok &= test_tekken_consecutive_turns();
-    ok &= test_http_json_escape_utf8();
-    ok &= test_peer_link_decision();
-    ok &= test_prefix_split_pos();
+    { const bool r_ = test_auto_cpu_threads(); if (!r_) std::printf("[FAIL] test_auto_cpu_threads\n"); ok &= r_; }
+    { const bool r_ = test_f32_to_bf16_cpu(); if (!r_) std::printf("[FAIL] test_f32_to_bf16_cpu\n"); ok &= r_; }
+    { const bool r_ = test_mxfp4_cpu_gpu_parity(); if (!r_) std::printf("[FAIL] test_mxfp4_cpu_gpu_parity\n"); ok &= r_; }
+    { const bool r_ = test_grouped_gpu_vs_cpu_mxfp4(); if (!r_) std::printf("[FAIL] test_grouped_gpu_vs_cpu_mxfp4\n"); ok &= r_; }
+    { const bool r_ = test_gdp_recurrence_parity(); if (!r_) std::printf("[FAIL] test_gdp_recurrence_parity\n"); ok &= r_; }
+    { const bool r_ = test_gdp_warp_fast_paths(); if (!r_) std::printf("[FAIL] test_gdp_warp_fast_paths\n"); ok &= r_; }
+    { const bool r_ = test_gdp_wy_prefill_parity(); if (!r_) std::printf("[FAIL] test_gdp_wy_prefill_parity\n"); ok &= r_; }
+    { const bool r_ = test_dsa_radix_topk_and_mqa(); if (!r_) std::printf("[FAIL] test_dsa_radix_topk_and_mqa\n"); ok &= r_; }
+    { const bool r_ = test_fp8_block32_linear(); if (!r_) std::printf("[FAIL] test_fp8_block32_linear\n"); ok &= r_; }
+    { const bool r_ = test_prefill_bf16_f16_linear(); if (!r_) std::printf("[FAIL] test_prefill_bf16_f16_linear\n"); ok &= r_; }
+    { const bool r_ = test_grouped_cpu_mxfp4(); if (!r_) std::printf("[FAIL] test_grouped_cpu_mxfp4\n"); ok &= r_; }
+    { const bool r_ = test_sk_gpu_vs_cpu_parity(); if (!r_) std::printf("[FAIL] test_sk_gpu_vs_cpu_parity\n"); ok &= r_; }
+    { const bool r_ = test_parallel_moe_router(); if (!r_) std::printf("[FAIL] test_parallel_moe_router\n"); ok &= r_; }
+    { const bool r_ = test_kquant_cuda_and_cpu_parity(); if (!r_) std::printf("[FAIL] test_kquant_cuda_and_cpu_parity\n"); ok &= r_; }
+    { const bool r_ = test_fused_q8_epilogues(); if (!r_) std::printf("[FAIL] test_fused_q8_epilogues\n"); ok &= r_; }
+    { const bool r_ = test_mqa16_and_256k_dsa_topk(); if (!r_) std::printf("[FAIL] test_mqa16_and_256k_dsa_topk\n"); ok &= r_; }
+    { const bool r_ = test_mqa_tiled_tc_parity(); if (!r_) std::printf("[FAIL] test_mqa_tiled_tc_parity\n"); ok &= r_; }
+    { const bool r_ = test_peer_direct_signal_mxfp4(); if (!r_) std::printf("[FAIL] test_peer_direct_signal_mxfp4\n"); ok &= r_; }
+    { const bool r_ = test_q8_1_subnormal_zero(); if (!r_) std::printf("[FAIL] test_q8_1_subnormal_zero\n"); ok &= r_; }
+    { const bool r_ = test_mxfp4_w1_grouped_non_mult16(); if (!r_) std::printf("[FAIL] test_mxfp4_w1_grouped_non_mult16\n"); ok &= r_; }
+    { const bool r_ = test_router_topk_nonfinite_logits(); if (!r_) std::printf("[FAIL] test_router_topk_nonfinite_logits\n"); ok &= r_; }
+    { const bool r_ = test_prefix_kv_invalidation(); if (!r_) std::printf("[FAIL] test_prefix_kv_invalidation\n"); ok &= r_; }
+    { const bool r_ = test_elastic_vmm(); if (!r_) std::printf("[FAIL] test_elastic_vmm\n"); ok &= r_; }
+    { const bool r_ = test_eprof_peer_interleave_placement(); if (!r_) std::printf("[FAIL] test_eprof_peer_interleave_placement\n"); ok &= r_; }
+    { const bool r_ = test_gpu_sampling(); if (!r_) std::printf("[FAIL] test_gpu_sampling\n"); ok &= r_; }
+    { const bool r_ = test_mxfp4_tc_grouped_parity(); if (!r_) std::printf("[FAIL] test_mxfp4_tc_grouped_parity\n"); ok &= r_; }
+    { const bool r_ = test_mmproj_gguf(); if (!r_) std::printf("[FAIL] test_mmproj_gguf\n"); ok &= r_; }
+    { const bool r_ = test_dsa_indexer_tc_parity(); if (!r_) std::printf("[FAIL] test_dsa_indexer_tc_parity\n"); ok &= r_; }
+    { const bool r_ = test_dense_bf16_prefill_cache(); if (!r_) std::printf("[FAIL] test_dense_bf16_prefill_cache\n"); ok &= r_; }
+    { const bool r_ = test_dsa_kv_quant_parity(); if (!r_) std::printf("[FAIL] test_dsa_kv_quant_parity\n"); ok &= r_; }
+    { const bool r_ = test_mtp_spec_sampling_single_step(); if (!r_) std::printf("[FAIL] test_mtp_spec_sampling_single_step\n"); ok &= r_; }
+    { const bool r_ = test_mtp_spec_sampling_chain(); if (!r_) std::printf("[FAIL] test_mtp_spec_sampling_chain\n"); ok &= r_; }
+    { const bool r_ = test_tekken_consecutive_turns(); if (!r_) std::printf("[FAIL] test_tekken_consecutive_turns\n"); ok &= r_; }
+    { const bool r_ = test_http_json_escape_utf8(); if (!r_) std::printf("[FAIL] test_http_json_escape_utf8\n"); ok &= r_; }
+    { const bool r_ = test_peer_link_decision(); if (!r_) std::printf("[FAIL] test_peer_link_decision\n"); ok &= r_; }
+    { const bool r_ = test_prefix_split_pos(); if (!r_) std::printf("[FAIL] test_prefix_split_pos\n"); ok &= r_; }
     std::printf("ALL UNIT TESTS: %s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }
