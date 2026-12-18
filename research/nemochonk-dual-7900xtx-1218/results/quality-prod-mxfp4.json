@@ -1,0 +1,182 @@
+[
+ {
+  "q": "What is 17*23? Reply with the number only.",
+  "expect": "391",
+  "got": "391",
+  "ok": true
+ },
+ {
+  "q": "What is 144 divided by 12? Number only.",
+  "expect": "12",
+  "got": "12",
+  "ok": true
+ },
+ {
+  "q": "What is the square root of 2025? Number only.",
+  "expect": "45",
+  "got": "45",
+  "ok": true
+ },
+ {
+  "q": "What is 2 to the power of 16? Number only.",
+  "expect": "65536",
+  "got": "65536",
+  "ok": true
+ },
+ {
+  "q": "What is 1001 - 387? Number only.",
+  "expect": "614",
+  "got": "614",
+  "ok": true
+ },
+ {
+  "q": "What is 15% of 240? Number only.",
+  "expect": "36",
+  "got": "36",
+  "ok": true
+ },
+ {
+  "q": "What is the capital of Australia? One word.",
+  "expect": "Canberra",
+  "got": "Canberra",
+  "ok": true
+ },
+ {
+  "q": "Which planet is known as the Red Planet? One word.",
+  "expect": "Mars",
+  "got": "Mars",
+  "ok": true
+ },
+ {
+  "q": "Who wrote 'Pride and Prejudice'? Name only.",
+  "expect": "Austen",
+  "got": "Jane Austen",
+  "ok": true
+ },
+ {
+  "q": "What is the chemical symbol for gold? Symbol only.",
+  "expect": "Au",
+  "got": "Au",
+  "ok": true
+ },
+ {
+  "q": "In which year did World War II end? Year only.",
+  "expect": "1945",
+  "got": "1945",
+  "ok": true
+ },
+ {
+  "q": "What is the largest ocean on Earth? One word.",
+  "expect": "Pacific",
+  "got": "Pacific Ocean",
+  "ok": true
+ },
+ {
+  "q": "How many sides does a hexagon have? Number only.",
+  "expect": "6",
+  "got": "6",
+  "ok": true
+ },
+ {
+  "q": "What is the boiling point of water at sea level in Celsius? Number only.",
+  "expect": "100",
+  "got": "100",
+  "ok": true
+ },
+ {
+  "q": "What is the smallest prime number greater than 50? Number only.",
+  "expect": "53",
+  "got": "53",
+  "ok": true
+ },
+ {
+  "q": "What does this Python print? print(sum(range(1,11)))  Reply with the output only.",
+  "expect": "55",
+  "got": "55",
+  "ok": true
+ },
+ {
+  "q": "What does this Python print? print(len('strawberry'))  Output only.",
+  "expect": "10",
+  "got": "10",
+  "ok": true
+ },
+ {
+  "q": "What does this Python print? print(sorted([3,1,2])[::-1][0])  Output only.",
+  "expect": "3",
+  "got": "3",
+  "ok": true
+ },
+ {
+  "q": "What does this Python print? print('abc'.upper()[1])  Output only.",
+  "expect": "B",
+  "got": "B",
+  "ok": true
+ },
+ {
+  "q": "What does this Python print? print(7//2 + 7%2)  Output only.",
+  "expect": "4",
+  "got": "4",
+  "ok": true
+ },
+ {
+  "q": "If all bloops are razzies and all razzies are lazzies, are all bloops lazzies? Answer yes or no.",
+  "expect": "yes",
+  "got": "Yes.",
+  "ok": true
+ },
+ {
+  "q": "Tom is taller than Ann. Ann is taller than Bob. Who is the shortest? Name only.",
+  "expect": "Bob",
+  "got": "Bob",
+  "ok": true
+ },
+ {
+  "q": "A train travels 180 km in 2 hours. What is its speed in km/h? Number only.",
+  "expect": "90",
+  "got": "90",
+  "ok": true
+ },
+ {
+  "q": "How many letters 'r' are in the word 'strawberry'? Number only.",
+  "expect": "3",
+  "got": "2",
+  "ok": false
+ },
+ {
+  "q": "What is the next number in the sequence 2, 6, 12, 20, 30? Number only.",
+  "expect": "42",
+  "got": "42",
+  "ok": true
+ },
+ {
+  "q": "Translate 'good morning' to French. Two words only.",
+  "expect": "bonjour",
+  "got": "Bonjour\n\nOr, if you want to be more specific about the time of day:\n\nBonne matin\u00e9e\n\nBut since you asked for two words only, the most common translation is:\n\n**Bonjour**",
+  "ok": true
+ },
+ {
+  "q": "What is the derivative of x^3 with respect to x? Expression only.",
+  "expect": "3x",
+  "got": "3x^2",
+  "ok": true
+ },
+ {
+  "q": "What is the hexadecimal representation of decimal 255? Answer only.",
+  "expect": "FF",
+  "got": "FF",
+  "ok": true
+ },
+ {
+  "q": "How many days are in a leap year? Number only.",
+  "expect": "366",
+  "got": "366",
+  "ok": true
+ },
+ {
+  "q": "What is the plural of 'mouse' (the animal)? One word.",
+  "expect": "mice",
+  "got": "Mice",
+  "ok": true
+ }
+]

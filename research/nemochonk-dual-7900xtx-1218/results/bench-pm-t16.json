@@ -1,0 +1,67 @@
+{
+ "label": "pm-t16",
+ "gen": [
+  {
+   "temp": 0.0,
+   "i": 0,
+   "tps": 65.6103,
+   "n": 255,
+   "hit": 96.8412,
+   "mtp": 47.0588,
+   "pp_tps": 65.6406,
+   "pp_n": 19,
+   "sha": "c8e6248882",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe invention of the printing press stands as one of the most transformative events in human history. While writing and manuscript culture had long dominated the transmission of knowledge, the advent of mechanical printing in the fifteenth century revolutionized how information was created, distributed, and consumed. This essay explores the origins and development of the printing press, its technological evolution, and its profound impact on society, culture, religion, science, and politics across the centuries.\n\n## Origins and Early Development\n\n### Precursors to Mechanical Printing\n\nThe concept of printing predates the European printing press by centuries. In East Asia, woodblock printing was developed during the Tang dynasty (618\u2013907 CE), with the earliest known dated printed book, the *Diamond Sutra*, appearing in China in 868 CE. Movable type was invented in China around 1040 CE by Bi Sheng, who used clay characters, though this technology did not achieve widespread adoption due to the complexity of the Chinese writing system.\n\nKorean printers developed metal movable type in the thirteenth century, and the *Jikji* (1377) represents the oldest surviving book printed with movable metal type. However, these innovations remained largely confined to East Asia and did"
+  },
+  {
+   "temp": 0.0,
+   "i": 1,
+   "tps": 81.3842,
+   "n": 255,
+   "hit": 95.9481,
+   "mtp": 61.4458,
+   "pp_tps": 287.987,
+   "pp_n": 30,
+   "sha": "37d1e26b64",
+   "text": "# LRU Cache Implementation\n\nHere's a complete LRU (Least Recently Used) cache implementation with type hints, docstrings, and a test:\n\n```python\nfrom collections import OrderedDict\nfrom typing import Generic, TypeVar, Optional\n\nK = TypeVar('K')  # Key type\nV = TypeVar('V')  # Value type\n\n\nclass LRUCache(Generic[K, V]):\n    \"\"\"\n    A Least Recently Used (LRU) cache with O(1) get and put operations.\n\n    The cache stores key-value pairs up to a maximum capacity. When the cache\n    is full and a new item is added, the least recently used item is evicted.\n    Both get and put operations mark the accessed item as most recently used.\n\n    Attributes:\n        capacity: Maximum number of items the cache can hold.\n        cache: Internal OrderedDict storing the key-value pairs.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize the LRU cache with a given capacity.\n\n        Args:\n            capacity: Maximum number of items the cache can hold.\n                     Must be a positive integer.\n\n        Raises:\n            ValueError: If capacity is not positive.\n        \"\"\"\n        if capacity <= "
+  },
+  {
+   "temp": 0.0,
+   "i": 2,
+   "tps": 75.1668,
+   "n": 255,
+   "hit": 96.1502,
+   "mtp": 54.4,
+   "pp_tps": 272.202,
+   "pp_n": 24,
+   "sha": "d49adddb71",
+   "text": "# How a Transformer Neural Network Processes a Sentence\n\n## Step 1: Tokenization\n\nThe sentence is split into **tokens** \u2014 subword units from a fixed vocabulary (e.g., \"transformer\" might become \"trans\" + \"former\"). Each token is mapped to an integer ID via the tokenizer's vocabulary.\n\n## Step 2: Embedding Lookup\n\nEach token ID is looked up in an **embedding matrix** $E \\in \\mathbb{R}^{|V| \\times d}$, producing a dense vector $x_i \\in \\mathbb{R}^d$ (typically $d = 512$ or $768$). This is a pure lookup \u2014 no computation beyond indexing.\n\n## Step 3: Positional Encoding\n\nSince self-attention is permutation-invariant, position information is injected by adding a positional vector:\n\n$$x_i' = x_i + p_i$$\n\nwhere $p_i$ is either a learned embedding or the sinusoidal encoding:\n\n$$p_i^{(2k)} = \\sin\\left(\\frac{i}{10000^{2k/d}}\\right), \\quad p_i^{(2k+1)} = \\cos\\left(\\frac{i}{10000^{2k/d}}\\right)$$\n\n## Step 4: The Transformer Block ("
+  },
+  {
+   "temp": 0.0,
+   "i": 3,
+   "tps": 63.7641,
+   "n": 255,
+   "hit": 97.3833,
+   "mtp": 41.4286,
+   "pp_tps": 243.914,
+   "pp_n": 23,
+   "sha": "72b27df5cf",
+   "text": "# The Lighthouse Keeper's Message\n\nOld Elias had kept the lighthouse at Grey Point for forty-three years. He knew its creaking stairs, its stubborn foghorn, and the particular way the sea whispered against the rocks below. He knew everything about the lighthouse except what to do with the bottle that washed up on his doorstep one October morning.\n\nThe bottle was green glass, sealed with wax, and inside, a scrap of paper curled like a dried leaf. Elias turned it over in his weathered hands.\n\n*\"To whoever finds this\u2014if you are reading, then the light still works. I am sorry I could not stay. Tell them I tried.\"*\n\nElias read it twice. Then he sat down on the lighthouse steps and waited for the fog to come in.\n\nThe next morning, he found another bottle. And another. By the end of the week, there were seven bottles lined up on his windowsill, each containing a message from someone who had been lost at sea\u2014or who had lost someone.\n\nElias began to answer them. He wrote back to the widows, to the sailors, to the children who had watched their parents disappear into the grey. He wrote until his hand cramped and his eyes burned. He wrote"
+  }
+ ],
+ "pp": [
+  {
+   "n": 1047,
+   "tps": 1165.26,
+   "tg": 65.2274,
+   "ttft": 0.898514
+  },
+  {
+   "n": 6879,
+   "tps": 1505.27,
+   "tg": 66.9773,
+   "ttft": 4.56994
+  }
+ ]
+}

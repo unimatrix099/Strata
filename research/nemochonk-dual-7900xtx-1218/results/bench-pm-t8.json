@@ -1,0 +1,67 @@
+{
+ "label": "pm-t8",
+ "gen": [
+  {
+   "temp": 0.0,
+   "i": 0,
+   "tps": 64.6961,
+   "n": 255,
+   "hit": 96.7507,
+   "mtp": 45.2736,
+   "pp_tps": 65.3434,
+   "pp_n": 19,
+   "sha": "c61dc1b3ba",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe invention of the printing press stands as one of the most transformative events in human history. While writing and manuscript culture had long dominated the transmission of knowledge, the advent of mechanical printing in the fifteenth century revolutionized how information was created, distributed, and consumed. This essay explores the origins and development of the printing press, its technological evolution, and its profound impact on society, culture, religion, science, and politics across the centuries.\n\n## Origins and Early Development\n\n### Precursors to Mechanical Printing\n\nThe concept of printing predates the European printing press by centuries. In East Asia, woodblock printing was developed during the Tang dynasty (618\u2013907 CE), with the earliest known dated printed book, the *Diamond Sutra*, appearing in China in 868 CE. Korean printers developed movable metal type in the thirteenth century, and by the fifteenth century, the Korean *Jikji* was printed using movable metal type\u2014though this technology did not spread to Europe.\n\n### Johannes Gutenberg and the European Revolution\n\nThe modern printing press emerged in Europe around 1440, when Johannes Gutenberg, a goldsmith from Mainz, Germany, developed a revolutionary system combining several existing technologies: movable type"
+  },
+  {
+   "temp": 0.0,
+   "i": 1,
+   "tps": 84.8607,
+   "n": 255,
+   "hit": 95.7719,
+   "mtp": 65.0206,
+   "pp_tps": 274.43,
+   "pp_n": 30,
+   "sha": "0f488daadf",
+   "text": "# LRU Cache Implementation\n\nHere's a complete LRU (Least Recently Used) cache implementation with type hints, docstrings, and a test:\n\n```python\nfrom collections import OrderedDict\nfrom typing import Generic, TypeVar, Optional\n\nK = TypeVar('K')  # Key type\nV = TypeVar('V')  # Value type\n\n\nclass LRUCache(Generic[K, V]):\n    \"\"\"\n    A Least Recently Used (LRU) cache with fixed capacity.\n\n    The cache stores key-value pairs and evicts the least recently used\n    item when the cache reaches its capacity. Both get and put operations\n    run in O(1) time complexity.\n\n    Attributes:\n        capacity: Maximum number of items the cache can hold.\n        cache: Internal OrderedDict storing the key-value pairs.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize the LRU cache with a given capacity.\n\n        Args:\n            capacity: Maximum number of items the cache can hold.\n                     Must be a positive integer.\n\n        Raises:\n            ValueError: If capacity is not positive.\n        \"\"\"\n        if capacity <= 0:\n            raise ValueError(\"Capacity must be a positive integer\")\n\n        self"
+  },
+  {
+   "temp": 0.0,
+   "i": 2,
+   "tps": 75.0372,
+   "n": 255,
+   "hit": 96.5298,
+   "mtp": 52.5692,
+   "pp_tps": 262.388,
+   "pp_n": 24,
+   "sha": "aa97d9c30d",
+   "text": "# How a Transformer Neural Network Processes a Sentence\n\n## Step 1: Tokenization\n\nThe sentence is split into **tokens** \u2014 subword units from a fixed vocabulary (e.g., \"transformer\" might become \"trans\" + \"former\"). Each token is mapped to an integer ID via the tokenizer's vocabulary.\n\n## Step 2: Embedding Lookup\n\nEach token ID is looked up in an **embedding matrix** $E \\in \\mathbb{R}^{|V| \\times d}$, producing a dense vector $x_i \\in \\mathbb{R}^d$ (typically $d = 512$ or $768$). This is a simple table lookup \u2014 no computation beyond indexing.\n\n## Step 3: Positional Encoding\n\nSince self-attention is permutation-invariant, word order information must be injected. A **positional encoding** $p_i$ is added to each embedding:\n\n$$x_i \\leftarrow x_i + p_i$$\n\nCommon schemes: sinusoidal functions of position, or learned position embeddings.\n\n## Step 4: Self-Attention (per layer)\n\nFor each layer, the input vectors are projected into three spaces via learned matrices $W_Q, W_K, W_V$:\n\n$$Q = XW_Q, \\quad K"
+  },
+  {
+   "temp": 0.0,
+   "i": 3,
+   "tps": 58.4608,
+   "n": 255,
+   "hit": 97.1159,
+   "mtp": 38.8889,
+   "pp_tps": 244.81,
+   "pp_n": 23,
+   "sha": "727ed714c9",
+   "text": "# The Lighthouse Keeper's Message\n\nOld Elias had kept the lighthouse at Grey Point for forty-three years. He knew its creaking stairs, its stubborn foghorn, and the particular way the sea whispered against the rocks below. He knew everything about the lighthouse except what to do with the bottle that washed up on his doorstep one October morning.\n\nThe bottle was green glass, sealed with wax, and inside lay a rolled piece of paper. Elias read the message twice before he understood it.\n\n*\"If you are reading this, the light has failed. Do not trust the calm sea. \u2014M.\"*\n\nElias had been keeper for so long that he'd forgotten what it felt like to be afraid. But as he looked out at the morning sea\u2014glassy, silver, utterly still\u2014he felt a cold prickle of unease. The sea was *too* calm. The gulls were silent. Even the wind had stopped.\n\nHe climbed the tower stairs, his hands shaking. The great lamp turned lazily, its beam sweeping out over nothing. He checked the fuel. Full. He checked the mechanism. Working. He checked the wick. Perfect.\n\nThen he noticed the logbook. The last entry was dated three days ago, in"
+  }
+ ],
+ "pp": [
+  {
+   "n": 1711,
+   "tps": 878.885,
+   "tg": 61.5258,
+   "ttft": 1.94678
+  },
+  {
+   "n": 5143,
+   "tps": 1293.79,
+   "tg": 71.7537,
+   "ttft": 3.97516
+  }
+ ]
+}

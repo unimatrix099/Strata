@@ -1,0 +1,38 @@
+[
+ {
+  "prompt": "The capital of France is",
+  "text": " Paris. It is the largest city in France and one of the most visited cities in the world. Paris is known for its iconic landmarks such as the Eiffel Tower, the Louvre Museum, and Notre-Dame Cathedral. It is also a hub for art, fashion, and culture, attracting millions of tourists each year. The city",
+  "common_chars": 290,
+  "ref_len": 299
+ },
+ {
+  "prompt": "In computer science, a hash table is a data structure that",
+  "text": " implements an associative array abstract data type, a structure that can map keys to values. A hash table uses a hash function to compute an index into an array of buckets or slots, from which the desired value can be found. During a search, the key is hashed, and the resulting hash indicates where the corresponding value is",
+  "common_chars": 0,
+  "ref_len": 309
+ },
+ {
+  "prompt": "def fibonacci(n):\n    \"\"\"Return the n-th Fibonacci number.\"\"\"\n",
+  "text": "    if n <= 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\n# Example usage:\nprint(fibonacci(10))  # Output: 55\n\n# Test cases\n",
+  "common_chars": 185,
+  "ref_len": 185
+ },
+ {
+  "prompt": "Once upon a time, in a small village by the sea,",
+  "text": " there lived a young boy named Arjun. Arjun was known for his adventurous spirit and his love for the ocean. One day, while exploring the shoreline, he discovered a mysterious shell that seemed to glow with an otherworldly light. Intrigued, Arjun picked up the shell and felt a",
+  "common_chars": 47,
+  "ref_len": 271
+ },
+ {
+  "prompt": "The three laws of thermodynamics state that",
+  "text": ":\n\n1. Energy can neither be created nor destroyed. It can only be transformed from one form to another.\n2. The entropy of any isolated system always increases.\n3. The entropy of a system approaches a constant value as its temperature approaches absolute zero.\n\n## Zeroth law of thermodynamics\n\nIf two systems are each",
+  "common_chars": 261,
+  "ref_len": 329
+ },
+ {
+  "prompt": "To make a good cup of coffee, you first need to",
+  "text": " know the right coffee to water ratio. The ratio of coffee to water is the most important factor in making a good cup of coffee. If you use too much coffee, your coffee will be too strong and bitter. If you use too little coffee, your coffee will be weak and watery.\n\nThe ideal coffee to water",
+  "common_chars": 128,
+  "ref_len": 264
+ }
+]

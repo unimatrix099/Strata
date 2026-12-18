@@ -1,0 +1,13 @@
+[nc] Tekken v15 tokenizer loaded (262144 vocab) in 0.08s
+[nc] Loading Mistral 5 NemoChonk [native GGUF] (40 blocks: 32 GDP, 8 DSA, 28 MoE, 4 Dense, H=3072) on 1 GPU(s)...
+[nc]   GPU 1 PCIe H2D probe: 7.1 GB/s (CPU=12 thr) -> cold-expert GPU prefill OFF (CPU AVX2)
+[nc] Loaded in 19.10s | CPU=12 thr (mxfp4=avx2-fma, sk=avx2) | FP8=0 KQ_lin=0 KQ_exp=0 SK=0 | P2P=0 | overlap=1 | promote=3 | MTP=0 | eprof=1 | kv=bf16 | chunk=1024
+[nc]   GPU 1 (AMD Radeon RX 7900 XTX, sm_110 BF16-TC, blocks 0..39): dense=8.47 GiB, kv+scratch=0.45 GiB, experts=14.29 GiB (164/512 slots/MoE = 32.0%)
+[nc]   Total VRAM experts: 4592/14336 (32.0%, peer=0) | Host RAM experts: 44.62 GiB
+
+| Mode | GPUs | Prompt (tok) | Gen (tok) | pp (tok/s) | tg (tok/s) | VRAM Hit% | Promotes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Base | 1 | 512 | 256 | 319.65 | 39.14 | 78.8% | 4069 |
+| Base | 1 | 4096 | 256 | 518.37 | 40.16 | 82.8% | 3885 |
+| Base | 1 | 16384 | 256 | 745.30 | 38.59 | 80.0% | 4356 |
+rc=0

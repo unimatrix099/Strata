@@ -1,0 +1,31 @@
+rocprofv3 kernel stats, peer mode, BF16 dense, no MTP, 400 generated tokens (17.6 ms of kernel time per token)
+   4062.0 ms    89376 calls     45.4 us  void strata::nemochonk::k_bf16_gemv_m1<__hip_bfloat16>(__hip_bfloat16 const*, __hip_bfloat16 const*, __hip_bfl
+    695.2 ms      400 calls   1738.0 us  void strata::nemochonk::k_bf16_gemv_m1<float>(__hip_bfloat16 const*, __hip_bfloat16 const*, float*, int, int)
+    625.3 ms    22292 calls     28.0 us  strata::nemochonk::k_mxfp4_w2_accum_batched(__hip_bfloat16 const*, unsigned char const* const*, unsigned char 
+    445.3 ms    22292 calls     20.0 us  strata::nemochonk::k_mxfp4_w1_act_batched(__hip_bfloat16 const*, unsigned char const* const*, unsigned char co
+    223.8 ms    40400 calls      5.5 us  strata::nemochonk::k_wide_read_rmsnorm_v4(float const*, float const*, __hip_bfloat16 const*, __hip_bfloat16*, 
+    210.7 ms    70932 calls      3.0 us  __amd_rocclr_copyBuffer
+    141.9 ms    11172 calls     12.7 us  void strata::nemochonk::(anonymous namespace)::k_f32_gemv_vec<float>(__hip_bfloat16 const*, float const*, floa
+    112.4 ms    11200 calls     10.0 us  strata::nemochonk::k_moe_router_topk_par(float const*, float const*, int*, float*, int, int, float, bool)
+     94.7 ms    28800 calls      3.3 us  strata::nemochonk::k_wide_write_v4(float*, __hip_bfloat16 const*, __hip_bfloat16 const*, float const*, float c
+     81.6 ms     3200 calls     25.5 us  void strata::nemochonk::k_mqa_attn_mqa16<(strata::nemochonk::NcKvType)0>(__hip_bfloat16 const*, void const*, v
+     61.3 ms    12800 calls      4.8 us  strata::nemochonk::k_gdp_recurrence_warp128x8(__hip_bfloat16 const*, __hip_bfloat16 const*, __hip_bfloat16 con
+     55.5 ms    22527 calls      2.5 us  __amd_rocclr_fillBufferUnAligned
+     41.3 ms    11200 calls      3.7 us  void strata::nemochonk::k_rmsnorm_tmpl<float>(float const*, __hip_bfloat16 const*, __hip_bfloat16*, int, float
+     32.7 ms    12800 calls      2.6 us  strata::nemochonk::k_gdp_conv1d_silu_qkv(__hip_bfloat16 const*, __hip_bfloat16*, __hip_bfloat16*, __hip_bfloat
+     27.5 ms    12768 calls      2.2 us  strata::nemochonk::k_gdp_o_norm_gated(__hip_bfloat16 const*, __hip_bfloat16 const*, __hip_bfloat16 const*, __h
+     21.8 ms    12800 calls      1.7 us  strata::nemochonk::k_clamped_relu2_inplace(__hip_bfloat16*, long, float, float, unsigned char*, int, unsigned 
+     19.3 ms    13230 calls      1.5 us  strata::nemochonk::k_add_f32(float*, float const*, long)
+     18.4 ms    11200 calls      1.6 us  strata::nemochonk::k_bf16_to_f32(__hip_bfloat16 const*, float*, long, unsigned char*, int, unsigned long, unsi
+     15.5 ms       36 calls    429.4 us  Cijk_Alik_Bljk_BBS_BH_MT64x64x32_MI16x16x16x1_SN_1LDSB1_AMAS3_BL1_BS1_EPS1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA
+     13.1 ms       56 calls    234.8 us  strata::nemochonk::k_mxfp4_w2_accum_grouped(__hip_bfloat16 const*, strata::nemochonk::GpuExpertGroup const*, i
+     12.5 ms       56 calls    222.7 us  strata::nemochonk::k_mxfp4_w1_act_grouped(__hip_bfloat16 const*, strata::nemochonk::GpuExpertGroup const*, int
+      7.8 ms     3200 calls      2.4 us  strata::nemochonk::k_layernorm_bf16(__hip_bfloat16 const*, __hip_bfloat16 const*, __hip_bfloat16 const*, __hip
+      7.1 ms     3200 calls      2.2 us  strata::nemochonk::k_idx_k_cache_append(__hip_bfloat16 const*, __hip_bfloat16*, int, int, int)
+      5.7 ms     3200 calls      1.8 us  strata::nemochonk::k_kv_cache_append(__hip_bfloat16 const*, __hip_bfloat16 const*, __hip_bfloat16*, __hip_bflo
+      5.4 ms       72 calls     75.0 us  Cijk_Alik_Bljk_BBS_BH_MT32x32x32_MI16x16x16x1_SN_1LDSB1_AMAS0_BL1_BS1_EPS1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA
+      5.1 ms     1304 calls      3.9 us  strata::nemochonk::k_mqa_attn_merge(float const*, float const*, __hip_bfloat16*, int, unsigned char*, int, uns
+      3.8 ms      400 calls      9.6 us  strata::nemochonk::k_argmax_f32_p1(float const*, int, float*, int*)
+      2.8 ms       28 calls    101.6 us  Cijk_Alik_Bljk_SB_MT16x16x8_SN_1LDSB0_AMAS0_BL1_BS1_EPS1_GLVWA1_GLVWB1_GRVW1_GSU1_GSUASB_ISA1100_IU1_K1_KLA_LB
+      1.1 ms      400 calls      2.8 us  strata::nemochonk::k_embed_to_wide_streams(__hip_bfloat16 const*, float*, int, int, int)
+      1.0 ms       28 calls     35.2 us  Cijk_Alik_Bljk_BBS_BH_MT32x32x32_MI16x16x16x1_SN_1LDSB1_AMAS0_BL1_BS1_EPS1_GLVWA4_GLVWB4_GRVW4_GSU1_GSUASB_ISA

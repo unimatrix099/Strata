@@ -1,0 +1,139 @@
+{
+ "label": "prod-q8",
+ "gen": [
+  {
+   "temp": 0.0,
+   "i": 0,
+   "tps": 91.8768,
+   "n": 255,
+   "hit": 98.1953,
+   "mtp": 44.8454,
+   "pp_tps": 70.9138,
+   "pp_n": 19,
+   "sha": "4562debdb2",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe invention of the printing press stands as one of the most transformative events in human history. While writing and manuscript culture had long dominated the transmission of knowledge, the advent of mechanical printing in the fifteenth century revolutionized how information was created, distributed, and consumed. This essay explores the origins and development of the printing press, its technological evolution, and its profound impact on society, culture, religion, science, and politics across the centuries.\n\n## Origins and Early Development\n\n### Precursors to Printing\n\nThe concept of printing predates the European printing press by centuries. In East Asia, woodblock printing was developed during the Tang dynasty in China, with the earliest known dated printed book, the *Diamond Sutra*, appearing in 868 CE. Chinese printers carved entire pages into wooden blocks, applied ink, and pressed paper against them. This technology spread to Korea and Japan, where it flourished for centuries.\n\nHowever, these systems had significant limitations. Woodblock printing was labor-intensive, requiring the carving of an entirely new block for each page. Moreover, the complexity of Chinese characters\u2014with thousands of distinct glyphs\u2014made movable type impractical for a time.\n\n### Bi Sheng and Early Movable Type"
+  },
+  {
+   "temp": 0.0,
+   "i": 1,
+   "tps": 109.859,
+   "n": 255,
+   "hit": 97.2307,
+   "mtp": 61.6935,
+   "pp_tps": 320.801,
+   "pp_n": 30,
+   "sha": "37d1e26b64",
+   "text": "# LRU Cache Implementation\n\nHere's a complete LRU (Least Recently Used) cache implementation with type hints, docstrings, and a test:\n\n```python\nfrom collections import OrderedDict\nfrom typing import Generic, TypeVar, Optional\n\nK = TypeVar('K')  # Key type\nV = TypeVar('V')  # Value type\n\n\nclass LRUCache(Generic[K, V]):\n    \"\"\"\n    A Least Recently Used (LRU) cache with O(1) get and put operations.\n\n    The cache stores key-value pairs up to a maximum capacity. When the cache\n    is full and a new item is added, the least recently used item is evicted.\n    Both get and put operations mark the accessed item as most recently used.\n\n    Attributes:\n        capacity: Maximum number of items the cache can hold.\n        cache: Internal OrderedDict storing the key-value pairs.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize the LRU cache with a given capacity.\n\n        Args:\n            capacity: Maximum number of items the cache can hold.\n                     Must be a positive integer.\n\n        Raises:\n            ValueError: If capacity is not positive.\n        \"\"\"\n        if capacity <= "
+  },
+  {
+   "temp": 0.0,
+   "i": 2,
+   "tps": 103.954,
+   "n": 255,
+   "hit": 97.3622,
+   "mtp": 55.6,
+   "pp_tps": 292.71,
+   "pp_n": 24,
+   "sha": "4747540a43",
+   "text": "# How a Transformer Neural Network Processes a Sentence\n\n## Step 1: Tokenization\n\nThe raw sentence is split into **tokens** \u2014 typically subword units (e.g., \"unbelievable\" \u2192 \"un\" + \"believ\" + \"able\"). Each token is mapped to an integer ID via a vocabulary lookup. This is a deterministic preprocessing step, not part of the neural network itself.\n\n## Step 2: Embedding\n\nEach token ID is converted into a dense vector via a learned **embedding matrix** $E \\in \\mathbb{R}^{|V| \\times d}$, where $d$ is the model dimension (e.g., 512 or 768). The result is a sequence of vectors $X = [x_1, x_2, \\dots, x_n] \\in \\mathbb{R}^{n \\times d}$.\n\n## Step 3: Positional Encoding\n\nSince self-attention is permutation-invariant, positional information must be injected. Two common schemes:\n\n- **Sinusoidal (original):** fixed functions of position $p$ and dimension $i$:\n$$PE_{(p, 2i)} = \\sin(p / 10000^{2i/d}), \\quad PE_{(p, 2i+"
+  },
+  {
+   "temp": 0.0,
+   "i": 3,
+   "tps": 83.5789,
+   "n": 255,
+   "hit": 98.089,
+   "mtp": 36.2205,
+   "pp_tps": 265.127,
+   "pp_n": 23,
+   "sha": "f716028e0f",
+   "text": "# The Lighthouse Keeper's Message\n\nOld Elias had kept the lighthouse at Grey Point for forty-three years. He knew its creaking stairs, its stubborn foghorn, and the particular way the sea whispered against the rocks at midnight. But nothing had ever surprised him\u2014until the morning he found the bottle.\n\nIt washed ashore tangled in seaweed, green glass worn smooth by salt. Inside, a rolled scrap of paper, and inside that, a message in faded ink:\n\n*\"If you are reading this, the light has failed. Do not trust the calm sea. \u2014M.\"*\n\nElias read it twice. Then he laughed\u2014a dry, rusty sound that echoed through the empty tower.\n\n\"Forty years,\" he muttered, \"and the sea still has tricks.\"\n\nBut he didn't laugh for long. He climbed the stairs, checked the lamp, and found it burning bright. He checked the foghorn\u2014silent, as always in fair weather. He looked out at the horizon, where the water lay smooth as glass.\n\nSomething felt wrong.\n\nThat evening, the wind began to rise. The sea, which had been calm all day, started to churn. Elias watched the waves grow taller, darker, more restless."
+  },
+  {
+   "temp": 1.0,
+   "i": 0,
+   "tps": 92.4061,
+   "n": 255,
+   "hit": 98.7412,
+   "mtp": 45.5446,
+   "pp_tps": 253.213,
+   "pp_n": 19,
+   "sha": "200d9a2ccd",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe printing press ranks among the most transformative inventions in human history. Before its development, the dissemination of knowledge was slow, costly, and limited to the privileged few. The introduction of mechanical printing revolutionized the production of written materials, democratizing access to information and setting in motion profound social, political, and cultural changes. This essay explores the history of the printing press, examining its evolution and its far-reaching impact on civilization.\n\n## Precursors to Mechanical Printing\n\nLong before the printing press, various cultures had developed methods of mass-producing written materials. In ancient China, woodblock printing emerged during the Tang Dynasty (618\u2013907 CE). Buddhist monks carved entire texts onto wooden blocks, inked them, and pressed them onto paper. This technique allowed for the reproduction of scriptures and other important documents.\n\nHowever, woodblock printing had significant limitations. The process was labor-intensive, and carving blocks for large works was time-consuming. Moreover, for languages with thousands of characters, such as Chinese, preparing a block for every character was cumbersome and space-consuming.\n\nThe concept of movable type offered a solution to these problems. During the Northern Song Dynasty (960\u20131127 CE), Chinese artisan Bi"
+  },
+  {
+   "temp": 1.0,
+   "i": 1,
+   "tps": 113.395,
+   "n": 255,
+   "hit": 97.6244,
+   "mtp": 64.4898,
+   "pp_tps": 354.003,
+   "pp_n": 30,
+   "sha": "01b2680034",
+   "text": "Here's an implementation of an LRU cache using a doubly linked list and a hash map for O(1) operations:\n\n```python\nfrom typing import Optional, Generic, TypeVar\n\nK = TypeVar('K')\nV = TypeVar('V')\n\n\nclass _Node(Generic[K, V]):\n    \"\"\"Doubly linked list node for LRU cache.\"\"\"\n\n    def __init__(self, key: K, value: V) -> None:\n        self.key = key\n        self.value = value\n        self.prev: Optional[_Node[K, V]] = None\n        self.next: Optional[_Node[K, V]] = None\n\n\nclass LRUCache(Generic[K, V]):\n    \"\"\"\n    A Least Recently Used (LRU) cache with O(1) get and put operations.\n\n    When the cache is full, the least recently accessed item is evicted\n    on put. Both get and put move the accessed item to the most recently\n    used position.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize an LRU cache with the given capacity.\n\n        Args:\n            capacity: Maximum number of items the cache can hold. Must be positive.\n        \"\"\"\n        if capacity"
+  },
+  {
+   "temp": 1.0,
+   "i": 2,
+   "tps": 92.3484,
+   "n": 255,
+   "hit": 98.0427,
+   "mtp": 47.6852,
+   "pp_tps": 296.615,
+   "pp_n": 24,
+   "sha": "944e789c48",
+   "text": "# Transformer Neural Network: Step-by-Step Sentence Processing\n\n## Phase 1: Tokenization and Embedding\n\n**Step 1: Tokenization**\nThe input sentence \"The cat sat on the mat\" is split into tokens using a subword vocabulary (e.g., BPE or WordPiece). Common words map to single tokens; rare words split into fragments like \"unbeliev-\", \"able\".\n\n**Step 2: Token Embeddings**\nEach token ID is mapped to a dense vector via a learned embedding matrix, producing vectors in \u211d^{d_model} (typically d_model = 512 or 768). Simultaneously, **positional encodings** are added\u2014either sinusoidal functions or learned position embeddings\u2014so the model retains word order despite attention being permutation-invariant.\n\n## Phase 2: Encoded Representations (Encoder Stack)\n\nEach encoder layer applies two sublayers, each wrapped in residual connections and layer normalization:\n\n**Step 3: Multi-Head Self-Attention**\n- The input sequence X is projected three times via learned weight matrices W^Q, W^K, W^V to produce queries, keys, and values: Q = XW^Q, K = XW^K, V = XV.\n- **"
+  },
+  {
+   "temp": 1.0,
+   "i": 3,
+   "tps": 78.8416,
+   "n": 255,
+   "hit": 98.1951,
+   "mtp": 19.4444,
+   "pp_tps": 280.854,
+   "pp_n": 23,
+   "sha": "1ab7caa109",
+   "text": "## The Light in the Fog\n\nOld Elias Vane had kept the lighthouse on Grey Point for forty-three years. He knew the rhythm of the waves, the moods of the gulls, the way fog rolled in like a curtain. He knew nothing about messages in bottles.\n\nIt was a night in November when the wind had teeth and the rain came sideways. Elias was winding the clockwork that turned his lamp when something knocked against his window.\n\nA bottle lay on the sill, green glass sealed with cork, the paper inside softened by salt. He carried it to the lamp light. The ink had bled, but some words survived:\n\n*\"The ship went down. Seven of us lived. I have kept my promise. Forgive me. \u2014T.\"*\n\nElias sat down slowly, as if his legs had just finished a very long day.\n\nForty-three years ago, a ship had gone down off Grey Point. Seven men had been pulled from the water by a fishing boat. But one sailor, Thomas Rook, had been blamed for the cargo that had been lost\u2014the doctor's medicines, crates of them, meant for the village below.\n\nThomas had sworn he'd never speak of it again.\n\nElias remembered now."
+  }
+ ],
+ "pp": [
+  {
+   "n": 1750,
+   "tps": 1148.44,
+   "tg": 92.1804,
+   "ttft": 1.5238099999999999
+  },
+  {
+   "n": 1300,
+   "tps": 1383.71,
+   "tg": 92.3119,
+   "ttft": 0.939504
+  },
+  {
+   "n": 4990,
+   "tps": 1576.62,
+   "tg": 72.9531,
+   "ttft": 3.16499
+  },
+  {
+   "n": 6960,
+   "tps": 1578.04,
+   "tg": 91.6157,
+   "ttft": 4.41053
+  },
+  {
+   "n": 18910,
+   "tps": 1544.39,
+   "tg": 78.3898,
+   "ttft": 12.244299999999999
+  },
+  {
+   "n": 24250,
+   "tps": 1528.59,
+   "tg": 98.5259,
+   "ttft": 15.8643
+  }
+ ]
+}
