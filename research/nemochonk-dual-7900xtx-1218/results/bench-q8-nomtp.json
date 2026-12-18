@@ -1,0 +1,67 @@
+{
+ "label": "q8-nomtp",
+ "gen": [
+  {
+   "temp": 0.0,
+   "i": 0,
+   "tps": 77.3686,
+   "n": 255,
+   "hit": 99.1275,
+   "mtp": 0,
+   "pp_tps": 69.1434,
+   "pp_n": 19,
+   "sha": "7a99b511e0",
+   "text": "# The History and Impact of the Printing Press\n\n## Introduction\n\nThe invention of the printing press stands as one of the most transformative events in human history. While the concept of printing existed in various forms across ancient civilizations, the development of the movable-type printing press by Johannes Gutenberg in the mid-15th century revolutionized the dissemination of knowledge, ideas, and culture. This essay explores the origins, evolution, and profound impact of the printing press on society, politics, religion, and the spread of human knowledge.\n\n## Historical Origins and Development\n\n### Early Printing Technologies\n\nBefore Gutenberg's innovation, printing existed in rudimentary forms. The Chinese developed woodblock printing as early as the 7th century, with the Diamond Sutra (868 CE) representing one of the earliest known printed books. However, these methods were labor-intensive and inefficient for reproducing large quantities of texts.\n\nKorean printers developed metal movable type in the 13th century, with the Jikji (1377) being the oldest surviving book printed with movable metal type. Despite these innovations, the technology did not spread widely across Eurasia.\n\n### Gutenberg's Revolution\n\nAround 1440, Johannes Gutenberg, a German goldsmith, developed a printing press that combined several innovations:\n\n-"
+  },
+  {
+   "temp": 0.0,
+   "i": 1,
+   "tps": 84.7793,
+   "n": 255,
+   "hit": 98.3838,
+   "mtp": 0,
+   "pp_tps": 354.615,
+   "pp_n": 30,
+   "sha": "37d1e26b64",
+   "text": "# LRU Cache Implementation\n\nHere's a complete LRU (Least Recently Used) cache implementation with type hints, docstrings, and a test:\n\n```python\nfrom collections import OrderedDict\nfrom typing import Generic, TypeVar, Optional\n\nK = TypeVar('K')  # Key type\nV = TypeVar('V')  # Value type\n\n\nclass LRUCache(Generic[K, V]):\n    \"\"\"\n    A Least Recently Used (LRU) cache with O(1) get and put operations.\n\n    The cache stores key-value pairs up to a maximum capacity. When the cache\n    is full and a new item is added, the least recently used item is evicted.\n    Both get and put operations mark the accessed item as most recently used.\n\n    Attributes:\n        capacity: Maximum number of items the cache can hold.\n        cache: Internal OrderedDict storing the key-value pairs.\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        \"\"\"\n        Initialize the LRU cache with a given capacity.\n\n        Args:\n            capacity: Maximum number of items the cache can hold.\n                     Must be a positive integer.\n\n        Raises:\n            ValueError: If capacity is not positive.\n        \"\"\"\n        if capacity <= "
+  },
+  {
+   "temp": 0.0,
+   "i": 2,
+   "tps": 84.671,
+   "n": 255,
+   "hit": 98.2997,
+   "mtp": 0,
+   "pp_tps": 302.939,
+   "pp_n": 24,
+   "sha": "06b97c3a59",
+   "text": "# How a Transformer Neural Network Processes a Sentence\n\n## Step 1: Tokenization\n\nThe sentence is split into **tokens** \u2014 subword units from a fixed vocabulary (e.g., \"unbelievable\" might become \"un\" + \"believ\" + \"able\"). Each token is mapped to an integer ID via the tokenizer's vocabulary.\n\n## Step 2: Embedding Lookup\n\nEach token ID is looked up in an **embedding matrix** $E \\in \\mathbb{R}^{|V| \\times d}$, producing a dense vector $x_i \\in \\mathbb{R}^d$ (typically $d = 512$ or $768$). This is a pure lookup \u2014 no computation beyond indexing.\n\n## Step 3: Positional Encoding\n\nSince self-attention is permutation-invariant, position information is injected by adding a positional vector:\n\n$$x_i' = x_i + p_i$$\n\nwhere $p_i$ is either a learned embedding or the sinusoidal encoding:\n\n$$p_i^{(2k)} = \\sin\\left(\\frac{i}{10000^{2k/d}}\\right), \\quad p_i^{(2k+1)} = \\cos\\left(\\frac{i}{10000^{2k/d}}\\right)$$\n\n## Step"
+  },
+  {
+   "temp": 0.0,
+   "i": 3,
+   "tps": 87.3686,
+   "n": 255,
+   "hit": 98.9412,
+   "mtp": 0,
+   "pp_tps": 299.312,
+   "pp_n": 23,
+   "sha": "e96c4237f6",
+   "text": "# The Lighthouse Keeper's Message\n\nOld Elias had kept the lighthouse at the edge of the world for forty years. The storms had worn his hands rough, the gulls had stolen his patience, and the sea had taken everything he loved. But every evening, he climbed the hundred and twelve steps to light the lamp, and every morning, he watched the horizon for ships that never came.\n\nOne October morning, as fog curled around the rocks, Elias found something floating near the door: a bottle, green glass, sealed with wax.\n\nInside was a rolled piece of paper, and on it, in careful handwriting:\n\n*\"To whoever finds this\u2014I am coming home. Don't let the light go out. \u2014M.\"*\n\nElias read it three times. Then he laughed, a dry, rusty sound that hadn't been heard in years.\n\nHe lit the lamp that evening, but not for ships. For one person. For a daughter who had left him on the dock twenty years ago, promising to return.\n\nThe next morning, the fog lifted. And there, on the horizon, was a small boat.\n\nElias stood at the railing, watching it grow closer, his heart beating like a drum. When the boat reached the rocks, a"
+  }
+ ],
+ "pp": [
+  {
+   "n": 1294,
+   "tps": 1369.24,
+   "tg": 84.1303,
+   "ttft": 0.945049
+  },
+  {
+   "n": 5515,
+   "tps": 1728.08,
+   "tg": 81.6548,
+   "ttft": 3.19141
+  }
+ ]
+}

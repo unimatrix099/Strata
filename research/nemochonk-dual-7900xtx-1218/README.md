@@ -51,6 +51,8 @@ Real text through the HTTP server (`harness/bench.py`): 4 generation prompts x 2
 | pipeline + MTP | 56.7 | 54.8 | 1,110-1,160 |
 | **peer + MTP + `--dense-q8 1`** | **101.7** | **96.6** | 1,570-1,630 |
 | production script (ctx 131072, peer reserve 1.5 GiB) | 97.3 | 94.2 | 1,530-1,580 |
+| peer + `--dense-q8 1`, no MTP (quick bench) | 83.5 | - | 1,370-1,730 |
+| peer, Unsloth UD-Q4_K_XL file, no MTP (quick bench) | 83.5 | - | 1,310-1,720 |
 
 No effect (peer + MTP, quick bench, 71-73 tok/s each): `--peer-direct 1`, `--mtp-depth 2`, `--lookup 3`,
 `--cpu-threads 8/16`.
@@ -84,11 +86,22 @@ These are small checks. No perplexity or KL measurement was made for `--dense-q8
 peer mode with the display card as the peer, MTP on, `--dense-q8 1`, ctx 131072, sampling defaults from the model
 card (temp 1.0, top_p 1.0, min_p 0.005), reasoning effort high unless the request sets it.
 
+### Unsloth UD-Q4_K_XL
+
+Unsloth's file (53.4 GB) also keeps MXFP4 experts and ships the dense weights quantized (5.18 GiB on the card against
+5.58 GiB with `--dense-q8`). Same speed as `--dense-q8` on the ggml-org file (83.5 tok/s without MTP), 29/30 on
+`quality.py`. It has no embedded MTP head (a separate MTP file exists, not tested), so the ggml-org file with
+`--dense-q8` stays the production choice.
+
+### Profile with `--dense-q8` (no MTP)
+
+`results/profile-peer-q8-400tok.txt`: 11.4 ms of kernel time per token over both cards: Q8 dense GEMV 4.3 ms,
+experts 2.6 ms (both cards), LM head 1.0 ms, about 1,000 small launches per token for the rest.
+
 ## Not done / open
 
-- Re-profile with Q8 dense (where the time goes now); the LM head (1.7 ms per token as BF16) and the MTP draft
-  steps are the next suspects.
+- Next levers after `--dense-q8`: fuse the many small per-layer kernels (about 1,000 launches per token), MTP draft cost.
 - HIP versions of the 64-token grouped expert kernels (prompt speed).
-- Unsloth UD-Q4_K_XL / UD-Q8_K_XL files (quantized dense from the publisher) not measured yet.
+- Unsloth UD-Q8_K_XL and the separate Unsloth MTP file: not measured.
 - Vision (`--mmproj`) not tested here. `--elastic` cannot work on HIP.
 - Server path only handles one request at a time.

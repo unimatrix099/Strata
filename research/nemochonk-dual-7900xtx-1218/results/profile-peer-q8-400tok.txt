@@ -1,0 +1,17 @@
+rocprofv3 kernel stats, peer mode, --dense-q8 1, no MTP, 400 generated tokens
+  4.33 ms/tok    172 calls/tok     25.3 us  void strata::nemochonk::(anonymous namespace)::k_kquant_gemv<(strata::nemochonk::NcQuantType)4, 1, 2
+  1.54 ms/tok     56 calls/tok     27.6 us  strata::nemochonk::k_mxfp4_w2_accum_batched(__hip_bfloat16 const*, unsigned char const* const*, unsi
+  1.10 ms/tok     56 calls/tok     19.6 us  strata::nemochonk::k_mxfp4_w1_act_batched(__hip_bfloat16 const*, unsigned char const* const*, unsign
+  0.96 ms/tok      1 calls/tok    956.6 us  void strata::nemochonk::(anonymous namespace)::k_kquant_gemv<(strata::nemochonk::NcQuantType)4, 1, 2
+  0.59 ms/tok    101 calls/tok      5.8 us  strata::nemochonk::k_wide_read_rmsnorm_v4(float const*, float const*, __hip_bfloat16 const*, __hip_b
+  0.52 ms/tok    174 calls/tok      3.0 us  __amd_rocclr_copyBuffer
+  0.36 ms/tok     28 calls/tok     13.0 us  void strata::nemochonk::(anonymous namespace)::k_f32_gemv_vec<float>(__hip_bfloat16 const*, float co
+  0.28 ms/tok     28 calls/tok     10.0 us  strata::nemochonk::k_moe_router_topk_par(float const*, float const*, int*, float*, int, int, float, 
+  0.22 ms/tok     72 calls/tok      3.1 us  strata::nemochonk::k_wide_write_v4(float*, __hip_bfloat16 const*, __hip_bfloat16 const*, float const
+  0.20 ms/tok      8 calls/tok     25.5 us  void strata::nemochonk::k_mqa_attn_mqa16<(strata::nemochonk::NcKvType)0>(__hip_bfloat16 const*, void
+  0.19 ms/tok     44 calls/tok      4.4 us  void strata::nemochonk::(anonymous namespace)::k_kquant_gemv<(strata::nemochonk::NcQuantType)4, 1, 1
+  0.16 ms/tok     32 calls/tok      5.0 us  strata::nemochonk::k_gdp_recurrence_warp128x8(__hip_bfloat16 const*, __hip_bfloat16 const*, __hip_bf
+  0.13 ms/tok     28 calls/tok      4.6 us  void strata::nemochonk::k_rmsnorm_tmpl<float>(float const*, __hip_bfloat16 const*, __hip_bfloat16*, 
+  0.13 ms/tok     56 calls/tok      2.3 us  __amd_rocclr_fillBufferUnAligned
+  0.09 ms/tok     32 calls/tok      2.7 us  strata::nemochonk::k_gdp_conv1d_silu_qkv(__hip_bfloat16 const*, __hip_bfloat16*, __hip_bfloat16*, __
+  0.09 ms/tok     32 calls/tok      2.7 us  strata::nemochonk::k_clamped_relu2_inplace(__hip_bfloat16*, long, float, float, unsigned char*, int,
