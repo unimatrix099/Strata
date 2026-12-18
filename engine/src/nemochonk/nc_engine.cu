@@ -636,6 +636,72 @@ struct NcEngine::Impl {
     std::vector<float> h_spec_logits;      // one verify row of logits for MTP speculative sampling
     int fp8_linear_count = 0;
     int kquant_linear_count = 0;
+    bool dense_q8 = false;          // --dense-q8: BF16 dense GGUF linears become Q8_0 at load
+    int dense_q8_count = 0;
+
+    // BF16 [N, K] rows -> ggml Q8_0 blocks (f16 scale + 32 int8, scale = max|x| / 127), K a multiple of 32.
+    static uint16_t f32_to_f16_bits(float f) {
+        uint32_t x; std::memcpy(&x, &f, 4);
+        const uint32_t sign = (x >> 16) & 0x8000u;
+        int32_t e = (int32_t)((x >> 23) & 0xFF) - 127 + 15;
+        uint32_t m = x & 0x7FFFFFu;
+        if (e >= 31) return (uint16_t)(sign | 0x7C00u);
+        if (e <= 0) {
+            if (e < -10) return (uint16_t)sign;
+            m |= 0x800000u;
+            const uint32_t shift = (uint32_t)(14 - e);
+            uint32_t h = m >> shift;
+            if ((m >> (shift - 1)) & 1u) h++;
+            return (uint16_t)(sign | h);
+        }
+        uint32_t h = ((uint32_t)e << 10) | (m >> 13);
+        if (m & 0x1000u) h++;
+        return (uint16_t)(sign | h);
+    }
+    static float f16_bits_to_f32(uint16_t h) {
+        const uint32_t sign = (uint32_t)(h & 0x8000u) << 16;
+        int32_t e = (h >> 10) & 0x1F;
+        uint32_t m = h & 0x3FFu;
+        uint32_t x;
+        if (e == 0) {
+            if (m == 0) { x = sign; }
+            else { e = 1; while (!(m & 0x400u)) { m <<= 1; e--; } m &= 0x3FFu; x = sign | ((uint32_t)(e + 112) << 23) | (m << 13); }
+        } else if (e == 31) { x = sign | 0x7F800000u | (m << 13); }
+        else { x = sign | ((uint32_t)(e + 112) << 23) | (m << 13); }
+        float f; std::memcpy(&f, &x, 4); return f;
+    }
+    static void bf16_rows_to_q8_0(const uint8_t* bf16_bytes, size_t elems, std::vector<uint8_t>& out) {
+        const size_t nblk = elems / 32;
+        out.resize(nblk * 34);
+        const uint16_t* src = reinterpret_cast<const uint16_t*>(bf16_bytes);
+        const unsigned hw = std::max(1u, std::min(16u, std::thread::hardware_concurrency()));
+        const int nth = (int)std::max<size_t>(1, std::min<size_t>(hw, nblk / 4096 + 1));
+        auto work = [&](int64_t b0, int64_t b1) {
+        for (int64_t b = b0; b < b1; ++b) {
+            float v[32]; float amax = 0.0f;
+            for (int i = 0; i < 32; ++i) {
+                uint32_t u = (uint32_t)src[(size_t)b * 32 + i] << 16;
+                std::memcpy(&v[i], &u, 4);
+                amax = std::max(amax, std::fabs(v[i]));
+            }
+            // the scale the kernels will read back is the f16-rounded one: quantize against that
+            const uint16_t dh = f32_to_f16_bits(amax / 127.0f);
+            const float d = f16_bits_to_f32(dh);
+            const float id = d > 0.0f ? 1.0f / d : 0.0f;
+            uint8_t* o = out.data() + (size_t)b * 34;
+            std::memcpy(o, &dh, 2);
+            for (int i = 0; i < 32; ++i) {
+                int q = (int)std::lrintf(v[i] * id);
+                q = q < -127 ? -127 : (q > 127 ? 127 : q);
+                o[2 + i] = (uint8_t)(int8_t)q;
+            }
+        }
+        };
+        std::vector<std::thread> th;
+        for (int t = 1; t < nth; ++t) th.emplace_back(work, (int64_t)nblk * t / nth, (int64_t)nblk * (t + 1) / nth);
+        work(0, (int64_t)nblk / nth);
+        for (auto& x : th) x.join();
+    }
     int kquant_expert_count = 0;
     int sk_expert_count = 0;
     std::string eprof_path;
@@ -1543,6 +1609,17 @@ struct NcEngine::Impl {
             size_t nb = (size_t)N * (size_t)K * 2;
             std::vector<uint8_t> buf(nb);
             if (!src.read_tensor(name, buf.data(), nb, err)) return false;
+            if (dense_q8 && (K % 32) == 0 && N >= 256) {
+                std::vector<uint8_t> q8;
+                bf16_rows_to_q8_0(buf.data(), (size_t)N * (size_t)K, q8);
+                out.qtype = NcQuantType::Q8_0;
+                out.raw = g.dev_alloc<uint8_t>(q8.size(), err);
+                if (!out.raw) return false;
+                NC_CUDA_CHECK(cudaMemcpy(out.raw, q8.data(), q8.size(), cudaMemcpyHostToDevice));
+                kquant_linear_count++; dense_q8_count++;
+                if (track_prefill_deq) g.max_deq_elems = std::max(g.max_deq_elems, (size_t)N * (size_t)K);
+                return true;
+            }
             out.bf16 = g.dev_alloc<__nv_bfloat16>((size_t)N * (size_t)K, err);
             if (!out.bf16) return false;
             NC_CUDA_CHECK(cudaMemcpy(out.bf16, buf.data(), nb, cudaMemcpyHostToDevice));
@@ -1617,7 +1694,16 @@ struct NcEngine::Impl {
         g.max_linear_elems = std::max(g.max_linear_elems, (size_t)total_N * (size_t)K);
         g.max_linear_io    = std::max(g.max_linear_io, (size_t)(total_N + K));
 
-        if (qt == NcQuantType::BF16) {
+        if (qt == NcQuantType::BF16 && dense_q8 && (K % 32) == 0) {
+            std::vector<uint8_t> q8;
+            bf16_rows_to_q8_0(buf.data(), (size_t)total_N * (size_t)K, q8);
+            out.qtype = NcQuantType::Q8_0;
+            out.raw = g.dev_alloc<uint8_t>(q8.size(), err);
+            if (!out.raw) return false;
+            NC_CUDA_CHECK(cudaMemcpy(out.raw, q8.data(), q8.size(), cudaMemcpyHostToDevice));
+            kquant_linear_count += (int)items.size(); dense_q8_count += (int)items.size();
+            g.max_deq_elems = std::max(g.max_deq_elems, (size_t)total_N * (size_t)K);
+        } else if (qt == NcQuantType::BF16) {
             out.bf16 = g.dev_alloc<__nv_bfloat16>((size_t)total_N * (size_t)K, err);
             if (!out.bf16) return false;
             NC_CUDA_CHECK(cudaMemcpy(out.bf16, buf.data(), total_b, cudaMemcpyHostToDevice));
@@ -3188,6 +3274,8 @@ bool NcEngine::load(const NcEngineOpts& opts, std::string& err) {
     impl_->taps_dumped = false;
     impl_->fp8_linear_count = 0;
     impl_->kquant_linear_count = 0;
+    impl_->dense_q8 = opts.dense_q8;
+    impl_->dense_q8_count = 0;
     impl_->kquant_expert_count = 0;
     impl_->sk_expert_count = 0;
 

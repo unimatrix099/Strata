@@ -31,6 +31,7 @@ struct NcEngineOpts {
     int max_chunk = 0;                  // max prefill chunk size (0 = auto: 256..4096 based on VRAM headroom)
     double vram_reserve_gib = 0.375;    // safety VRAM headroom per GPU (384 MiB)
     double peer_reserve_gib = -1.0;     // <0 = vram_reserve_gib; VRAM headroom on the --peer-device card (e.g. the card driving a display)
+    bool dense_q8 = false;              // GGUF: re-quantize BF16 dense linear weights to Q8_0 at load (half the bytes read per decoded token)
     double vram_experts_cap_gib = -1.0; // <0 = use all remaining VRAM after dense+KV+scratch
     int cpu_threads = 0;                // 0 = auto
     int promote_thresh = 3;             // dynamic LRU promote threshold during decode (0 = off/static)
