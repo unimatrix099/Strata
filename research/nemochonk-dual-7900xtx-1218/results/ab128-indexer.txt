@@ -1,0 +1,42 @@
+wmma=1 sample=1: RESULT ab: prompt 124515 tok @ 1292 t/s (96.4 s) | gen 1 tok @ 29.5 t/s | recall OK (code 815877, answer '815877')
+Traceback (most recent call last):
+  File "/workspace/nc-work/longctx.py", line 21, in <module>
+    j=call(f"[{random.random()}] Below is a long set of documents. Somewhere inside is a note for the audit that states a vault access code. Read everything, then answer with the code only.\n\n"+text+"\n\nWhat is the vault access code? Answer with the number only."+(" Then, on a new line, write a 150-word summary of what the documents are about." if os.environ.get("GEN") else ""),300 if os.environ.get("GEN") else 64)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/nc-work/longctx.py", line 11, in call
+    try: j=json.load(urllib.request.urlopen(r,timeout=3600))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 216, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 519, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 536, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 496, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 1377, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 1352, in do_open
+    r = h.getresponse()
+        ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/http/client.py", line 1394, in getresponse
+    response.begin()
+  File "/usr/lib/python3.11/http/client.py", line 323, in begin
+    version, status, reason = self._read_status()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/http/client.py", line 284, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/socket.py", line 706, in readinto
+    return self._sock.recv_into(b)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+TimeoutError: timed out
+wmma=1 sample=0: chars/token 3.54, sending 442220 chars (corpus repeated 1x)
+wmma=0 sample=0: RESULT ab: prompt 124515 tok @ 1167 t/s (106.7 s) | gen 1 tok @ 15.6 t/s | recall OK (code 319573, answer '319573')
+wmma=1 sample=1: RESULT ab: prompt 124515 tok @ 1291 t/s (96.5 s) | gen 1 tok @ 32.6 t/s | recall OK (code 194050, answer '194050')
+wmma=0 sample=0: RESULT ab: prompt 124519 tok @ 1169 t/s (106.5 s) | gen 1 tok @ 29.1 t/s | recall OK (code 134471, answer '134471')

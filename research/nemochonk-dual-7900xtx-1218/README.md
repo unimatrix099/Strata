@@ -3,6 +3,25 @@
 2026-12-18. Branch `nemochonk-amd-2gpu` = RubenTorney `feat/nemochonk-nano-95b` at 545158e5b (upstream PR #10138)
 + carrotciallo's HIP build commit (upstream PR #10173) + the commits described here.
 
+## Status (2026-12-19)
+
+Production runs commit 93b8d896e (`bin/strata-nemochonk-1219-1617`, soak-tested) through `harness/nemochonk.sh`:
+peer mode, MTP on, `--mtp-head-rows 131072`, `--dense-q8 1`, `--chunk 1024`, ctx 131072, port 8080.
+
+| Real text, 2 cards | 18 Dec first install | 19 Dec installed |
+|---|---|---|
+| Generation, greedy / sampled | 97 / 94 tok/s | 105.3 / 100.0 tok/s |
+| Prompts, 5-27K tokens | ~1,550-1,650 tok/s | ~2,100-2,200 tok/s |
+| Prompt, ~100K tokens | ~1,200 tok/s | 1,932 tok/s |
+| Prompt, 244K tokens (`CTX=262144`) | 954 tok/s | 1,649 tok/s |
+
+Sections below are in the order the work was done: first install (18 Dec), kernel investigation for generation
+(18 Dec evening), long prompts, the generation kernel audit and its second pass, the soak test (19 Dec).
+
+Open: one unexplained hang (see "Soak test and install"); the server does not start on boot; the second card's
+memory clock drops under bursty load and can only be pinned from the host; `--dense-bits 6` (+12% generation,
+measurable precision loss) is built and off.
+
 ## Box and model
 
 - 2x RX 7900 XTX 24 GB (gfx1100, PCIe 3.0 x8 each), Ryzen 9 5950X, 125 GiB DDR4, ROCm 7.15 (TheRock).
@@ -98,10 +117,10 @@ Unsloth's file (53.4 GB) also keeps MXFP4 experts and ships the dense weights qu
 `results/profile-peer-q8-400tok.txt`: 11.4 ms of kernel time per token over both cards: Q8 dense GEMV 4.3 ms,
 experts 2.6 ms (both cards), LM head 1.0 ms, about 1,000 small launches per token for the rest.
 
-## Not done / open
+## Not done / open (as of 18 Dec; see Status for the current list)
 
-- Next levers after `--dense-q8`: fuse the many small per-layer kernels (about 1,000 launches per token), MTP draft cost.
-- HIP versions of the 64-token grouped expert kernels (prompt speed).
+- Fusing the small per-layer kernels: partly done (18 Dec evening), ~2-3 us per kernel removed.
+- HIP versions of the 64-token grouped expert kernels: done 19 Dec ("Long prompts").
 - Unsloth UD-Q8_K_XL and the separate Unsloth MTP file: not measured.
 - Vision (`--mmproj`) not tested here. `--elastic` cannot work on HIP.
 - Server path only handles one request at a time.
@@ -291,3 +310,39 @@ Tried and not kept in this pass:
 | Router gate held as BF16 (all 36 F32 linears are BF16-exact) | kernel 12.9 -> 8.2 us, generation unchanged (89.9 / 108.0) |
 
 Per-kernel table: `harness/ktable.py <trace dir> <tokens>`.
+
+## Soak test and install (19 Dec)
+
+Reason: during the indexer A/B (`results/ab128-indexer.txt`) one 125K-token request with `NC_IDX_SAMPLE=0` never
+returned (client gave up after an hour); the same configuration completed on the next start. Not reproduced since,
+cause unknown, nothing was captured from the stuck process (no debugger in the container).
+
+`harness/soak.sh` starts the candidate binary with the production arguments on port 8090 and runs `harness/soak.py`:
+64 requests back to back (short generations and prompts of ~5K, ~25K, ~60K and ~100K tokens, greedy and sampled,
+reasoning on and off), each with a deadline of about four times its expected time, each long prompt carrying a
+hidden code that must come back. On a timeout it stops, leaves the server up and records thread states and GPU use.
+
+Result on 93b8d896e (`results/soak-93b8d896e.txt`): 64/64 good in 1,014 s, no timeout. Prompts 1,870-2,190 tok/s
+from 4K to 119K tokens, generation 72-123 tok/s, slowest request 63.3 s (119K-token prompt).
+
+Two faults of the first attempt were in the script, not the engine: a 124K-token target came out above the 131K
+context on dense text (the server answered 400, correctly), and a reasoning request was given 64 tokens.
+
+Installed after the pass. Rollback: `ln -sfn strata-nemochonk-1218-1941 bin/current`, then `nemochonk.sh stop`
+and `start`.
+
+## Tools added on 19 Dec
+
+| Tool | What it measures |
+|---|---|
+| `NC_PREFILL_TIMING=1` (engine env) | per prompt chunk, time by stage (attribution only: it syncs the stream) |
+| `harness/prof-pp.sh`, `profsum.py` | kernel trace of one real-text prompt, time by kernel and card |
+| `harness/prof-gen.sh`, `ktable.py` | kernel trace of N generated tokens, per-kernel table |
+| `harness/longctx.py` | one long real-text prompt with a hidden code: prompt speed, generation after it, recall |
+| `harness/klcheck2.py`, `klpair.py` | last-token logits, old vs new prompt kernels, with run-to-run noise |
+| `NC_BENCH_COLD=<dev> nc_unit_test` | dense Q8_0 GEMV on cold weights at every shape generation uses |
+| `NC_BENCH_EXPERT=<dev>`, `NC_BENCH_EXPERT1=<dev>`, `harness/benchx.sh`, `benchx1.sh` | grouped and single-token expert kernels |
+| `harness/bw.cpp` | read-only VRAM bandwidth of a card |
+| `harness/graph.cpp` | eager launches vs a captured hipGraph for chains of tiny kernels |
+| `harness/warm.cpp` | background load that keeps a card's clocks up (used to show the peer's clock drop) |
+| `harness/soak.sh`, `soak.py` | the soak test above |
