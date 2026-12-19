@@ -543,6 +543,8 @@ int run_serve(NcEngine& eng, const NcEngineOpts& opts) {
 int main(int argc, char** argv) {
     NcEngineOpts opts;
     std::string chat_msg, system_msg, prompt_txt, ids_csv, image_path;
+    std::string logits_batch, logits_out;   // --logits-batch FILE --logits-out FILE [--logits-step N]: see below
+    int logits_step = 64;
     std::string reasoning_effort = "low";
     std::string pp_csv = "512,2048";
     int gen_n = 128;
@@ -629,6 +631,9 @@ int main(int argc, char** argv) {
         else if (a == "--lookup") opts.lookup_min_match = std::atoi(nx().c_str());
         else if (a == "--lookup-max-t") opts.lookup_max_t = std::atoi(nx().c_str());
         else if (a == "--dump-taps") opts.dump_taps_dir = nx();
+        else if (a == "--logits-batch") logits_batch = nx();
+        else if (a == "--logits-out") logits_out = nx();
+        else if (a == "--logits-step") logits_step = std::max(1, std::atoi(nx().c_str()));
         else if (a == "--pp") pp_csv = nx();
         else if (a == "--tg") bench_tg = std::atoi(nx().c_str());
         else if (a == "--repeats") bench_repeats = std::atoi(nx().c_str());
@@ -823,6 +828,37 @@ int main(int argc, char** argv) {
                 std::fflush(stdout);
             }
         }
+        return 0;
+    }
+
+    // Quant comparison: the texts of FILE (separated by lines "<<<NC>>>") are run as raw prompts and the full next-token
+    // logits are appended to --logits-out every --logits-step tokens (one float32 vector of vocab size a record).
+    if (!logits_batch.empty()) {
+        std::ifstream ifs(logits_batch);
+        std::stringstream ss; ss << ifs.rdbuf();
+        const std::string all = ss.str(), sep = "<<<NC>>>";
+        std::ofstream out(logits_out, std::ios::binary);
+        size_t at = 0; int n_text = 0, n_rec = 0;
+        while (at < all.size()) {
+            size_t e = all.find(sep, at);
+            if (e == std::string::npos) e = all.size();
+            const std::string text = all.substr(at, e - at);
+            at = e + sep.size();
+            if (text.size() < 16) continue;
+            std::vector<int> ids; ids.push_back(TekkenTokenizer::ID_BOS);
+            auto enc = tok.encode_plain(text); ids.insert(ids.end(), enc.begin(), enc.end());
+            eng.reset_state();
+            std::vector<float> lg; int nid = 0;
+            for (size_t p0 = 0; p0 + (size_t)logits_step <= ids.size(); p0 += (size_t)logits_step) {
+                if (!eng.forward_tokens(ids.data() + p0, logits_step, true, &lg, &nid, err)) {
+                    std::fprintf(stderr, "ERROR in --logits-batch: %s\n", err.c_str()); return 1;
+                }
+                out.write(reinterpret_cast<const char*>(lg.data()), (std::streamsize)(lg.size() * sizeof(float)));
+                ++n_rec;
+            }
+            ++n_text;
+        }
+        std::fprintf(stderr, "[nc] --logits-batch: %d texts, %d records -> %s\n", n_text, n_rec, logits_out.c_str());
         return 0;
     }
 

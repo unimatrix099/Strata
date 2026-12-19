@@ -1,0 +1,22 @@
+base rc=0
+3.04.868.239 I Final estimate: PPL = 5.2780 +/- 0.12223
+uq3 rc=0
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean PPL(Q)                   :   5.295596 ±   0.122745
+Mean PPL(base)                :   5.277295 ±   0.122166
+Mean PPL(Q)/PPL(base)         :   1.003468 ±   0.001542
+Mean PPL(Q)-PPL(base)         :   0.018301 ±   0.008141
+Mean    KLD:   0.010174 ±   0.000249
+Maximum KLD:   0.964279
+99.0%   KLD:   0.100171
+Same top p: 95.556 ± 0.192 %
+uq4 rc=0
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean PPL(Q)                   :   5.280540 ±   0.122282
+Mean PPL(base)                :   5.277295 ±   0.122166
+Mean PPL(Q)/PPL(base)         :   1.000615 ±   0.000790
+Mean PPL(Q)-PPL(base)         :   0.003245 ±   0.004168
+Mean    KLD:   0.002311 ±   0.000081
+Maximum KLD:   0.625727
+99.0%   KLD:   0.022122
+Same top p: 97.682 ± 0.140 %

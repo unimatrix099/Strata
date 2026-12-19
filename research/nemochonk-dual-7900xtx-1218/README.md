@@ -346,3 +346,62 @@ and `start`.
 | `harness/graph.cpp` | eager launches vs a captured hipGraph for chains of tiny kernels |
 | `harness/warm.cpp` | background load that keeps a card's clocks up (used to show the peer's clock drop) |
 | `harness/soak.sh`, `soak.py` | the soak test above |
+
+## Unsloth quants: UD-Q4_K_XL and UD-Q3_K_XL (19 Dec)
+
+Source: https://unsloth.ai/docs/models/mistral-5-nemochonk and the file headers (`harness/unsloth/gguf_hdr.py`
+reads a GGUF header locally or over HTTP range requests).
+
+| File | Experts | Dense | Head / embedding |
+|---|---|---|---|
+| ggml-org MXFP4 (ours) | MXFP4 (original) | BF16, Q8_0 at load with `--dense-q8` | same as dense |
+| UD-Q8_K_XL 58.0 GB | MXFP4 | BF16 | BF16 |
+| UD-Q4_K_XL 53.4 GB | MXFP4 | Q8_0 | Q8_0 |
+| UD-Q3_K_XL 49.9 GB | 43 tensors MXFP4; 13 `ffn_down_exps` IQ3_S / IQ3_XXS (blocks 3-8, 25-37) | Q6_K (GDP k / v, shared-expert and dense FFN) + Q8_0 (q, output, gate, latent up / down, indexer) | head Q5_K, embedding Q6_K |
+| UD-IQ3_XXS 41.4 GB, UD-Q2_K_XL 38.3 GB | mostly / all IQ2-IQ3, Q2_K, Q3_K | Q6_K + Q8_0 | Q5_K |
+
+No UD file carries the MTP head (separate `mtp-...-Q8_0.gguf`, 3.5 GB, downloaded, not used).
+
+Precision, against the original weights (BF16 dense, MXFP4 experts). "ours" = `--logits-batch` (new engine option:
+full next-token logits every 64 tokens of 16 texts: code, technical, prose, maths, de / fr / ro / es / zh / ja; 355
+records) compared with `harness/unsloth/klcmp.cpp`. "llama" = `llama-perplexity --kl-divergence` of Unsloth's
+llama.cpp build on the same text.
+
+| Configuration | Tool | Mean KL | Same top token |
+|---|---|---|---|
+| original twice (noise) | ours | 0.0008 | 98.9% |
+| `--dense-q8 1` (production) | ours | 0.0014 | 99.7% |
+| UD-Q4_K_XL | ours | 0.0013 | 98.9% |
+| `--dense-bits 6` | ours | 0.0043 | 96.6% |
+| UD-Q4_K_XL | llama | 0.0023 | 97.7% |
+| UD-Q3_K_XL | llama | 0.0102 | 95.6% |
+| Unsloth's published: UD-Q4_K_XL / UD-Q3_K_XL | theirs | 0.0016 / 0.0081 | 98.3% / 96.3% |
+
+(The earlier 6-prompt `klcheck.py` figure for `--dense-bits 6`, 0.025, was a small-sample overestimate.)
+
+Speed (generation, `genbench.py`):
+
+| Configuration | Engine | tok/s |
+|---|---|---|
+| production (MXFP4 + Q8 dense), MTP / no MTP | ours | 108.5 / 90.0 |
+| `--dense-bits 6`, MTP / no MTP | ours | 117.3 / 101.5 |
+| UD-Q4_K_XL, no MTP | Unsloth llama.cpp b13171-mix-8dc11a8 | 28.6 |
+| UD-Q3_K_XL, no MTP | Unsloth llama.cpp b13171-mix-8dc11a8 | 30.6 |
+
+Findings:
+
+- UD-Q4_K_XL is production's configuration in another container: same formats, same precision, same speed in our
+  engine (18 Dec), and no embedded MTP head. Nothing to gain.
+- UD-Q3_K_XL does not load in our engine: "unsupported GGUF expert quant pair (MXFP4_BLK, IQ3_S)". 13 layers have an
+  MXFP4 first matrix and an IQ3 second one; the engine has an MXFP4 path (BF16 activations) and a K-/I-quant path
+  (int8 activation images), not a layer that mixes them.
+- Not worth adding: its dense part is about the size of `--dense-bits 6` (3.0 GB + a 0.55 GB head against 3.1 + 0.66),
+  generation is bound by those bytes, and the 3-bit matrices are 4% of the expert bytes; expected speed is that of
+  `--dense-bits 6` within a percent or two. Its loss is 4.4x UD-Q4_K_XL's on llama's tool; `--dense-bits 6` is 3.3x
+  on ours, with a similar top-token drop (2-3 points). So it would be no faster and no more precise than the
+  option already built.
+- Unsloth's llama.cpp build runs these files at 28-31 tok/s here (experts in RAM with a 16 GB GPU cache, the
+  settings of `harness/llama-ref.sh`), 3.5x below our engine.
+- Worth borrowing later: Unsloth's choice of which dense tensors stay at 8 bits (table above). Our 6-bit option
+  requantises every dense tensor by round-to-nearest without calibration. The GDP input projections are stacked
+  into one matrix here, so a per-tensor mix needs the stack split or a mixed-row format.
