@@ -256,3 +256,38 @@ Tried, all measured end to end with `genbench.py` (baseline 88.9 no MTP, 107.0 M
 Reading: 5.3 of 11.25 ms per token are weight reads at 85-93% of the card's bandwidth; most of the rest is
 650-890 kernels per token at ~3 us each plus experts whose time does not follow their arithmetic. Custom arithmetic
 does not move generation; fewer bytes (`--dense-bits 6`, +12%) or fewer kernels (fusion, ~2-3 us each) do.
+
+## Generation kernels: second pass, per-kernel (19 Dec)
+
+The audit above was not convincing on one point: experts read at 370-550 GB/s while the dense kernel was called
+memory-bound. This pass measures each top kernel on its own.
+
+**Ceiling.** `harness/bw.cpp` (a kernel that only reads a 2 GB buffer): 918-935 GB/s on both cards, any load width.
+**Dense Q8_0 GEMV.** `NC_BENCH_COLD=<dev> nc_unit_test` cycles through pools of matrices larger than the 96 MB cache at
+every shape generation uses: time = ~3.3 us + bytes / 896 GB/s for all eight shapes (2.5 MB to 856 MB). That is 96% of
+the read-only ceiling; the low GB/s of small matrices is the fixed per-kernel cost.
+**Experts.** `harness/benchx1.sh` (five cold experts a call, per-kernel time from a trace, repeatable to 2%): stage 1
+12.9 us, stage 2 21.0 us for 7.9 MB each. With the arithmetic removed stage 2 still took 17.3 us: its lanes read 16
+bytes each from four different 64-byte lines, four lanes to a line, one line after the other. With a lane owning
+whole lines (four loads issued together) the read-only time is 12.0 us (the ceiling) and the full kernel 16.2 us;
+with the `v_perm_b32` + `v_dot2_f32_bf16` decode on top, 14.2 us (stage 1: 11.7 us). The decode alone had done
+nothing because the kernel was waiting on its reads.
+
+| Change | Kernel time | Generation (no MTP / MTP) |
+|---|---|---|
+| baseline | stage 1 12.9 us, stage 2 21.0 us | 88.9 / 107.0 tok/s |
+| whole-line reads in stage 2 (batched + grouped) + table decode with paired BF16 dot | 11.7 us, 14.2 us | 90.0 / 108.5 tok/s |
+
+Kept (unit tests pass, `quality.py` 29/30, full bench 105.9 / 97.5 tok/s, 60K-token recall OK). Not bit-identical to
+the previous kernels: the paired dot rounds differently.
+
+Tried and not kept in this pass:
+
+| Attempt | Result |
+|---|---|
+| Router top-k in one wave, registers only (llama.cpp `topk_moe` pattern) | bit-identical, 21.5 us vs 9.8: this model needs a sigmoid for all 512 experts |
+| Router top-k, keys by 256 threads then selection in one wave (1 barrier instead of 20) | bit-identical, 8.8 us vs 9.8: not worth the code |
+| Stream kernel with one barrier and no load after it | bit-identical, 7.6 us vs 7.8 |
+| Router gate held as BF16 (all 36 F32 linears are BF16-exact) | kernel 12.9 -> 8.2 us, generation unchanged (89.9 / 108.0) |
+
+Per-kernel table: `harness/ktable.py <trace dir> <tokens>`.

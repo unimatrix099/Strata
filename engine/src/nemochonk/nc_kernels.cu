@@ -3498,8 +3498,49 @@ __device__ __forceinline__ uint32_t nc_prmt_u32(uint32_t a, uint32_t b, uint32_t
 }
 #endif
 
+// gfx11 (RDNA3) form of the E2M1 table decode below and of the products that follow it.  v_perm_b32 is the same byte
+// table lookup as prmt.b32, but it has no sign-replicate mode and takes its selector as bytes, so the four nibbles are
+// spread to bytes once (index and sign from the same word).  The decoded weights stay packed as two BF16 a word, as
+// the activations are, and v_dot2_f32_bf16 multiplies and accumulates a pair without any conversion.
+// NC_G11_MXFP4_DOT=0 (compile time) keeps the portable decode.
+#ifndef NC_G11_MXFP4_DOT
+#define NC_G11_MXFP4_DOT 1
+#endif
+#if defined(STRATA_USE_HIP) && NC_WMMA_GFX11 && NC_G11_MXFP4_DOT
+#define NC_G11_DOT 1
+typedef __bf16 nc_bf2 __attribute__((ext_vector_type(2)));
+// the low 4 nibbles of n -> 2 * E2M1 as BF16: p01 = weights 0, 1 and p23 = weights 2, 3
+__device__ __forceinline__ void g11_e2m1x4(uint32_t n, uint32_t& p01, uint32_t& p23) {
+    uint32_t x = n & 0xFFFFu;
+    x = (x | (x << 8)) & 0x00FF00FFu;
+    x = (x | (x << 4)) & 0x0F0F0F0Fu;
+    const uint32_t sel = x & 0x07070707u;
+    const uint32_t lo = __builtin_amdgcn_perm(0x4000c080u, 0x40008000u, sel);
+    const uint32_t hi = __builtin_amdgcn_perm(0x41414040u, 0x40403f00u, sel) | ((x & 0x08080808u) << 4);
+    p01 = __builtin_amdgcn_perm(hi, lo, 0x05010400u);
+    p23 = __builtin_amdgcn_perm(hi, lo, 0x07030602u);
+}
+__device__ __forceinline__ float g11_fdot2(uint32_t w, uint32_t x, float c) {
+    return __builtin_amdgcn_fdot2_f32_bf16(__builtin_bit_cast(nc_bf2, w), __builtin_bit_cast(nc_bf2, x), c, false);
+}
+// sum of 8 products: the weights of one packed word (2 * E2M1) with 8 BF16 activations
+__device__ __forceinline__ float g11_dot8(uint32_t packed, uint4 xv, float c) {
+    uint32_t a, b, d, e;
+    g11_e2m1x4(packed, a, b);
+    g11_e2m1x4(packed >> 16, d, e);
+    c = g11_fdot2(a, xv.x, c);
+    c = g11_fdot2(b, xv.y, c);
+    c = g11_fdot2(d, xv.z, c);
+    return g11_fdot2(e, xv.w, c);
+}
+#else
+#define NC_G11_DOT 0
+#endif
+
 __device__ __forceinline__ float dot8_mxfp4_2x_bf16x8(uint32_t packed, uint4 xv) {
-#if !defined(STRATA_USE_HIP) && defined(__CUDA_ARCH__)
+#if NC_G11_DOT
+    return g11_dot8(packed, xv, 0.0f);
+#elif !defined(STRATA_USE_HIP) && defined(__CUDA_ARCH__)
     // Exact 3-instruction prmt.b32 branchless E2M1 -> 2*BF16 LUT (0 divergence across all 16 nibbles)
     float s = 0.0f;
     const uint32_t xw[4] = {xv.x, xv.y, xv.z, xv.w};
@@ -3601,6 +3642,24 @@ __global__ void __launch_bounds__(128, 4) k_mxfp4_w2_accum_batched(
     const uint4* xp = reinterpret_cast<const uint4*>(inter_in + (int64_t)task_i * inter_dim);
 
     float acc = 0.0f;
+#if defined(STRATA_USE_HIP)
+    if ((n_blocks & 127) == 0) {
+        // A lane owns whole 64-byte lines of the row (blocks 4 * lane .. 4 * lane + 3, + 128 a pass) and issues its four
+        // loads before the first product.  With the 16-byte interleave below four lanes share every line and a lane
+        // touches four lines one after the other: on a 7900 XTX that reads this 2,048-byte row at half the card's rate
+        // (NC_BENCH_EXPERT1: 21.0 -> 14.2 us for five experts, 17.3 -> 12.0 us with the arithmetic removed).
+        for (int b0 = lane * 4; b0 < n_blocks; b0 += 128) {
+            uint4 w4[4];
+            uint32_t s4;
+            #pragma unroll
+            for (int i = 0; i < 4; ++i) w4[i] = __ldg(wp + b0 + i);
+            __builtin_memcpy(&s4, sp + b0, 4);
+            #pragma unroll
+            for (int i = 0; i < 4; ++i)
+                acc += dot32_mxfp4_bf16(w4[i], 0.5f * d_e8m0_to_f32((uint8_t)(s4 >> (8 * i))), xp + ((b0 + i) << 2));
+        }
+    } else
+#endif
     for (int blk = lane; blk < n_blocks; blk += 32) {
         uint4 wv = nc_ld_cs_u4(wp + blk);
         float sc_half = 0.5f * d_e8m0_to_f32(__ldg(sp + blk));
@@ -3664,6 +3723,22 @@ __global__ void __launch_bounds__(128, 4) k_mxfp4_w1_act_grouped(
         #pragma unroll
         for (int u = 0; u < 4; ++u) {
             uint32_t p = wwords[u];
+#if NC_G11_DOT
+            {
+                uint32_t q01, q23, q45, q67;
+                g11_e2m1x4(p, q01, q23);
+                g11_e2m1x4(p >> 16, q45, q67);
+                const int xoff = (blk << 2) + u;
+                #pragma unroll
+                for (int m = 0; m < 8; ++m) {
+                    if (m >= cnt) break;
+                    uint4 xv = __ldg(reinterpret_cast<const uint4*>(latent_in + (int64_t)s_toks[m] * latent_dim) + xoff);
+                    acc[m] = fmaf(g11_fdot2(q67, xv.w, g11_fdot2(q45, xv.z, g11_fdot2(q23, xv.y, g11_fdot2(q01, xv.x, 0.0f)))),
+                                  sc_half, acc[m]);
+                }
+                continue;
+            }
+#endif
 #if !defined(STRATA_USE_HIP) && defined(__CUDA_ARCH__)
             const uint32_t k0 = p & 0x7777u;
             const uint32_t lo0 = nc_prmt_u32(0x40008000u, 0x4000c080u, k0);
@@ -3744,13 +3819,51 @@ __global__ void __launch_bounds__(128, 4) k_mxfp4_w2_accum_grouped(
     const uint8_t* sp = grp.w2_scale + (int64_t)row * n_blocks;
 
     float acc[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+#if defined(STRATA_USE_HIP)
+    // whole 64-byte lines per lane when the row allows it (see k_mxfp4_w2_accum_batched)
+    const bool lines = (n_blocks & 127) == 0;
+    for (int b0 = lines ? lane * 4 : lane; b0 < n_blocks; b0 += lines ? 128 : 32) {
+      uint4 w4[4];
+      uint32_t s4 = 0;
+      if (lines) {
+          #pragma unroll
+          for (int i4 = 0; i4 < 4; ++i4) w4[i4] = __ldg(wp + b0 + i4);
+          __builtin_memcpy(&s4, sp + b0, 4);
+      } else {
+          w4[0] = __ldg(wp + b0);
+          s4 = __ldg(sp + b0);
+      }
+      #pragma unroll
+      for (int i4 = 0; i4 < 4; ++i4) {
+        if (i4 > 0 && !lines) break;
+        const int blk = b0 + i4;
+        const uint4 wv = w4[i4];
+        const float sc_half = 0.5f * d_e8m0_to_f32((uint8_t)(s4 >> (8 * i4)));
+#else
     for (int blk = lane; blk < n_blocks; blk += 32) {
         uint4 wv = __ldg(wp + blk);
         float sc_half = 0.5f * d_e8m0_to_f32(__ldg(sp + blk));
+#endif
         const uint32_t wwords[4] = {wv.x, wv.y, wv.z, wv.w};
         #pragma unroll
         for (int u = 0; u < 4; ++u) {
             uint32_t p = wwords[u];
+#if NC_G11_DOT
+            {
+                uint32_t q01, q23, q45, q67;
+                g11_e2m1x4(p, q01, q23);
+                g11_e2m1x4(p >> 16, q45, q67);
+                const int xoff = (blk << 2) + u;
+                #pragma unroll
+                for (int m = 0; m < 8; ++m) {
+                    if (m >= cnt) break;
+                    uint4 xv = __ldg(reinterpret_cast<const uint4*>(inter_in + (int64_t)(grp.tok_offset + m) * inter_dim) + xoff);
+                    acc[m] = fmaf(g11_fdot2(q67, xv.w, g11_fdot2(q45, xv.z, g11_fdot2(q23, xv.y, g11_fdot2(q01, xv.x, 0.0f)))),
+                                  sc_half, acc[m]);
+                }
+                continue;
+            }
+#endif
 #if !defined(STRATA_USE_HIP) && defined(__CUDA_ARCH__)
             const uint32_t k0 = p & 0x7777u;
             const uint32_t lo0 = nc_prmt_u32(0x40008000u, 0x4000c080u, k0);
@@ -3797,6 +3910,9 @@ __global__ void __launch_bounds__(128, 4) k_mxfp4_w2_accum_grouped(
             }
         }
     }
+#if defined(STRATA_USE_HIP)
+    }
+#endif
     #pragma unroll
     for (int m = 0; m < 8; ++m) {
         if (m >= cnt) break;

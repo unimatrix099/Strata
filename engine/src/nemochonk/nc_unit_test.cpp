@@ -2029,6 +2029,44 @@ static bool test_dsa_indexer_tc_parity() {
 // NC_BENCH_EXPERT=<dev>: the grouped MXFP4 expert path on prefill-shaped work - G experts with their own weights
 // (3.3 MB each, as in VRAM slots), 1..48 tokens each out of a 1024-token chunk.  Run under rocprofv3 --kernel-trace to
 // see the two stages apart.
+// NC_BENCH_COLD=<dev>: the dense Q8_0 GEMV at the shapes generation uses, cycling through a pool of matrices larger than
+// the card's 96 MB cache so every call reads cold VRAM (bench_gemv_formats re-reads one matrix, which overstates
+// anything under 96 MB).  "chain" = calls queued back to back, "single" = one call then a sync.
+static void bench_gemv_cold() {
+    const int shapes[][3] = {{18528, 3072, 24}, {4096, 3072, 100}, {3072, 4096, 100}, {12288, 3072, 36}, {3072, 12288, 36}, {3072, 1536, 200}, {3072, 768, 400}, {262144, 3072, 2}};
+    std::mt19937 rng(5);
+    for (auto& sh : shapes) {
+        const int N = sh[0], K = sh[1], P = sh[2];
+        const size_t nb = (size_t)N * (K / 32) * 34;
+        std::vector<uint16_t> ha(K); for (auto& v : ha) v = f32_to_bf16((float)(rng() % 2000) / 1000.0f - 1.0f);
+        __nv_bfloat16 *dA, *dC; uint8_t *dimg, *dW;
+        cudaMalloc(&dA, K * 2); cudaMalloc(&dC, (size_t)N * 4); cudaMalloc(&dimg, nc_act_img_col_bytes(K)); cudaMalloc(&dW, nb * P);
+        cudaMemcpy(dA, ha.data(), K * 2, cudaMemcpyHostToDevice);
+        nc_quant_bf16_to_act_img(dA, dimg, 1, K, nullptr);
+        std::vector<uint8_t> hw(nb); for (size_t i = 0; i < nb; i += 5) hw[i] = (uint8_t)(rng() & 0x3F);
+        for (int p = 0; p < P; ++p) cudaMemcpy(dW + (size_t)p * nb, hw.data(), nb, cudaMemcpyHostToDevice);
+        NcLinearWeight W; W.qtype = NcQuantType::Q8_0; W.N = N; W.K = K;
+        const int rounds = std::max(3, (int)(3000 / P));
+        auto run = [&](bool sync_each) {
+            cudaDeviceSynchronize();
+            auto t0 = std::chrono::steady_clock::now();
+            for (int r = 0; r < rounds; ++r)
+                for (int p = 0; p < P; ++p) {
+                    W.raw = dW + (size_t)p * nb;
+                    nc_linear(nullptr, dA, W, dC, 1, nullptr, nullptr, dimg, nullptr, 0);
+                    if (sync_each) cudaDeviceSynchronize();
+                }
+            cudaDeviceSynchronize();
+            return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / (rounds * P);
+        };
+        run(false);
+        const double chain = run(false), single = run(true);
+        std::printf("[BENCH cold] Q8_0 GEMV %6dx%-5d %6.1f MB: chain %7.1f us = %4.0f GB/s | single %7.1f us\n",
+                    N, K, nb / 1e6, chain, nb / 1e3 / chain, single);
+        cudaFree(dA); cudaFree(dC); cudaFree(dimg); cudaFree(dW);
+    }
+}
+
 // NC_BENCH_EXPERT1=<dev>: the single-token expert path as generation runs it - 5 experts a call out of a pool of 400
 // (1.3 GB, so every call reads cold weights), one sync per call.
 static void bench_expert_batched() {
@@ -3140,6 +3178,7 @@ static void bench_gemv_formats() {
 
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    if (std::getenv("NC_BENCH_COLD")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_COLD"))); bench_gemv_cold(); return 0; }
     if (std::getenv("NC_BENCH_EXPERT1")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_EXPERT1"))); bench_expert_batched(); return 0; }
     if (std::getenv("NC_BENCH_EXPERT")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_EXPERT"))); bench_expert_grouped(); return 0; }
     if (std::getenv("NC_BENCH_GEMV")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_GEMV"))); bench_gemv_formats(); return 0; }
