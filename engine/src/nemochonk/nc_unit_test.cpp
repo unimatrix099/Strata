@@ -2029,8 +2029,53 @@ static bool test_dsa_indexer_tc_parity() {
 // NC_BENCH_EXPERT=<dev>: the grouped MXFP4 expert path on prefill-shaped work - G experts with their own weights
 // (3.3 MB each, as in VRAM slots), 1..48 tokens each out of a 1024-token chunk.  Run under rocprofv3 --kernel-trace to
 // see the two stages apart.
+// NC_BENCH_EXPERT1=<dev>: the single-token expert path as generation runs it - 5 experts a call out of a pool of 400
+// (1.3 GB, so every call reads cold weights), one sync per call.
+static void bench_expert_batched() {
+    const int P = 400, NT = 5, L = 768, I = 4096;
+    const size_t w1p = (size_t)I * L / 2, w1s = (size_t)I * (L / 32), w2p = (size_t)L * I / 2, w2s = (size_t)L * (I / 32);
+    const size_t slot = w1p + w1s + w2p + w2s;
+    std::mt19937 rng(5);
+    std::vector<uint8_t> hw((size_t)P * slot);
+    for (size_t i = 0; i + 4 <= hw.size(); i += 4) { uint32_t r = rng(); std::memcpy(&hw[i], &r, 4); }
+    for (int g = 0; g < P; ++g) {
+        uint8_t* b = hw.data() + (size_t)g * slot;
+        for (size_t i = 0; i < w1s; ++i) b[w1p + i] = (uint8_t)(119 + (rng() & 3));
+        for (size_t i = 0; i < w2s; ++i) b[w1p + w1s + w2p + i] = (uint8_t)(119 + (rng() & 3));
+    }
+    uint8_t* dw; cudaMalloc(&dw, hw.size()); cudaMemcpy(dw, hw.data(), hw.size(), cudaMemcpyHostToDevice);
+    const int calls = P / NT;
+    std::vector<const uint8_t*> p1((size_t)P), s1((size_t)P), p2((size_t)P), s2((size_t)P);
+    for (int g = 0; g < P; ++g) { const uint8_t* b = dw + (size_t)g * slot; p1[g] = b; s1[g] = b + w1p; p2[g] = b + w1p + w1s; s2[g] = b + w1p + w1s + w2p; }
+    const uint8_t **d1, **ds1, **d2, **ds2; int32_t* dtok; float *dwt, *dacc; __nv_bfloat16 *dlat, *dinter;
+    cudaMalloc(&d1, P * 8); cudaMalloc(&ds1, P * 8); cudaMalloc(&d2, P * 8); cudaMalloc(&ds2, P * 8);
+    cudaMemcpy(d1, p1.data(), P * 8, cudaMemcpyHostToDevice); cudaMemcpy(ds1, s1.data(), P * 8, cudaMemcpyHostToDevice);
+    cudaMemcpy(d2, p2.data(), P * 8, cudaMemcpyHostToDevice); cudaMemcpy(ds2, s2.data(), P * 8, cudaMemcpyHostToDevice);
+    std::vector<int32_t> ht((size_t)P, 0); std::vector<float> hwt((size_t)P, 0.1f);
+    cudaMalloc(&dtok, P * 4); cudaMalloc(&dwt, P * 4); cudaMemcpy(dtok, ht.data(), P * 4, cudaMemcpyHostToDevice); cudaMemcpy(dwt, hwt.data(), P * 4, cudaMemcpyHostToDevice);
+    std::vector<uint16_t> hl((size_t)L);
+    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+    for (auto& v : hl) v = f32_to_bf16(dist(rng));
+    cudaMalloc(&dlat, L * 2); cudaMemcpy(dlat, hl.data(), L * 2, cudaMemcpyHostToDevice);
+    cudaMalloc(&dinter, (size_t)NT * I * 2); cudaMalloc(&dacc, L * 4); cudaMemset(dacc, 0, L * 4);
+    for (int rep = 0; rep < 2; ++rep) {
+        const int rounds = 25;
+        cudaDeviceSynchronize();
+        auto t0 = std::chrono::steady_clock::now();
+        for (int r = 0; r < rounds; ++r)
+            for (int c = 0; c < calls; ++c) {
+                nc_mxfp4_experts_gpu_batched(dlat, d1 + c * NT, ds1 + c * NT, d2 + c * NT, ds2 + c * NT, dtok, dwt, dinter, dacc, NT, L, I, 16.0f, nullptr);
+                cudaDeviceSynchronize();
+            }
+        const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / (rounds * calls);
+        std::printf("[bench] batched experts: %d experts a call: %.1f us a call (weights %.0f GB/s incl. launch + sync)\n",
+                    NT, us, (double)NT * slot / (us * 1e3));
+    }
+}
+
 static void bench_expert_grouped() {
-    const int G = 200, T = 1024, L = 768, I = 4096;
+    const int G = std::getenv("NC_BX_G") ? std::atoi(std::getenv("NC_BX_G")) : 200, T = 1024, L = 768, I = 4096;
+    const int CMAX = std::getenv("NC_BX_C") ? std::atoi(std::getenv("NC_BX_C")) : 48;
     const size_t w1p = (size_t)I * L / 2, w1s = (size_t)I * (L / 32), w2p = (size_t)L * I / 2, w2s = (size_t)L * (I / 32);
     const size_t slot = w1p + w1s + w2p + w2s;
     std::mt19937 rng(5);
@@ -2044,7 +2089,7 @@ static void bench_expert_grouped() {
     std::vector<GpuExpertGroup> grp((size_t)G); std::vector<int32_t> toks; std::vector<float> wts;
     uint8_t* dw; cudaMalloc(&dw, hw.size()); cudaMemcpy(dw, hw.data(), hw.size(), cudaMemcpyHostToDevice);
     for (int g = 0; g < G; ++g) {
-        const int c = 1 + (int)(rng() % 48);
+        const int c = 1 + (int)(rng() % CMAX);
         uint8_t* b = dw + (size_t)g * slot;
         grp[(size_t)g] = GpuExpertGroup{b, b + w1p, b + w1p + w1s, b + w1p + w1s + w2p, (int32_t)toks.size(), c};
         for (int j = 0; j < c; ++j) { toks.push_back((int32_t)(rng() % T)); wts.push_back(0.1f); }
@@ -2064,7 +2109,7 @@ static void bench_expert_grouped() {
     cudaMemset(dacc, 0, (size_t)T * L * 4);
     const NcW2Gather gw{dout, dmap, n_tasks, T, n_tasks};
     for (int mode = 0; mode < 2; ++mode) {
-        const int reps = 10;
+        const int reps = 200;
         cudaDeviceSynchronize();
         auto t0 = std::chrono::steady_clock::now();
         for (int it = 0; it < reps; ++it)
@@ -3095,6 +3140,7 @@ static void bench_gemv_formats() {
 
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    if (std::getenv("NC_BENCH_EXPERT1")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_EXPERT1"))); bench_expert_batched(); return 0; }
     if (std::getenv("NC_BENCH_EXPERT")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_EXPERT"))); bench_expert_grouped(); return 0; }
     if (std::getenv("NC_BENCH_GEMV")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_GEMV"))); bench_gemv_formats(); return 0; }
     bool ok = true;

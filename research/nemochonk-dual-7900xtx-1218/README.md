@@ -226,3 +226,33 @@ Generation is unchanged (102 / 97 tok/s). A fact hidden in the middle of the tex
 - The peer card runs the same expert kernels 2.4x slower than the main card because its clocks drop on bursty load
   (mclk 772 vs 1,249 MHz); `power_dpm_force_performance_level=high` on the host would fix that, sysfs is read-only here.
 - Prompt chunks are not pipelined across the two cards.
+
+## Generation kernels: audit (19 Dec)
+
+Question: is token generation running generic kernels on the 7900 XTX, and can custom ones do better.
+
+Kernel trace of 200 generated tokens (`harness/prof-gen.sh`, `profsum2.py`), main card, no MTP, 9.5 ms of kernel
+time per token (11.25 ms wall untraced = 88.9 tok/s):
+
+| Part | ms/token | Launches | State |
+|---|---|---|---|
+| Dense Q8_0 GEMV (`k_kquant_gemv`) | 4.3 | 171 | native `v_dot4_i32_iu8` (sudot4); ~820 GB/s cold, 2,390 GB/s when the matrix fits the cache: memory-bound |
+| LM head (same kernel) | 0.96 | 1 | 890 GB/s: memory-bound |
+| MXFP4 experts, 1 token (`k_mxfp4_w1/w2_*_batched`) | 0.97 | 56 | 370-550 GB/s; portable nibble decode on HIP (CUDA has a `prmt.b32` table decode) |
+| Stream read/write + norm, router, attention, GDP, copies | ~3.3 | ~650 | hand-written, small |
+
+With MTP on: 8.5 ms/token, 650 launches, experts 1.2 ms (grouped kernels, 2-4 tokens).
+
+Tried, all measured end to end with `genbench.py` (baseline 88.9 no MTP, 107.0 MTP, +-0.5):
+
+| Attempt | Result |
+|---|---|
+| Matrix-instruction (WMMA) expert kernels at 1-8 tokens (`NC_BENCH_EXPERT`, `NC_BX_G/NC_BX_C`) | 2.4x slower than SIMT at 1 token, still slower at 8. Agrees with public results (llama.cpp #27952, bitsandbytes #2145): WMMA pays from batch ~8 up |
+| MXFP4 decode with `v_perm_b32` + `v_dot2_f32_bf16`, no conversions (`harness/g11-mxfp4-dot.patch`) | correct (unit tests), kernel time unchanged, 88.7 / 106.5 tok/s: no gain, not kept |
+| Issuing a lane's four weight loads before the first product | -1.2% no MTP: not kept |
+| `ROC_ACTIVE_WAIT_TIMEOUT` 200 / 2000, `HIP_FORCE_DEV_KERNARG=0`, `DEBUG_CLR_BATCH_CPU_SYNC_SIZE`, `GPU_MAX_HW_QUEUES=8` | no change (`GPU_FLUSH_ON_EXECUTION=1`: 3x slower) |
+| hipGraph for kernel chains (`harness/graph.cpp`) | works on ROCm 7.15; 3.4 us per kernel in a graph vs 3.7 eager at 60 kernels: the cost is per kernel on the card, not host launch time |
+
+Reading: 5.3 of 11.25 ms per token are weight reads at 85-93% of the card's bandwidth; most of the rest is
+650-890 kernels per token at ~3 us each plus experts whose time does not follow their arithmetic. Custom arithmetic
+does not move generation; fewer bytes (`--dense-bits 6`, +12%) or fewer kernels (fusion, ~2-3 us each) do.
