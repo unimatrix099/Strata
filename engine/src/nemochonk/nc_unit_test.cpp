@@ -1775,10 +1775,6 @@ static bool test_wide_write_read_fused() {
 }
 
 static bool test_mxfp4_tc_grouped_parity() {
-#if defined(STRATA_USE_HIP)
-    std::printf("[PASS/CHECK] MXFP4 Grouped WMMA TC: skipped on HIP (no WMMA; the engine keeps the SIMT grouped kernels)\n");
-    return true;
-#endif
     if (!nc_device_has_bf16_tc(0)) {
         std::printf("[PASS/CHECK] MXFP4 Grouped WMMA TC: skipped on sm_%d (< sm_80)\n", nc_device_sm_version(0));
         return true;
@@ -1842,6 +1838,22 @@ static bool test_mxfp4_tc_grouped_parity() {
     nc_mxfp4_experts_gpu_grouped(d_lat, d_grp_ref, (int)hgrp_ref.size(), d_toks, d_wts, d_inter, d_acc_ref, L, I, clamp_s, nullptr, false);
     nc_mxfp4_experts_gpu_grouped(d_lat, d_grp, 1, d_toks, d_wts, d_inter, d_acc_tc, L, I, clamp_s, nullptr, true);
     cudaDeviceSynchronize();
+    // the same call through the scratch + gather second stage (HIP gfx11; elsewhere the argument is ignored)
+    double gather_max_diff = 0.0;
+    {
+        float *d_w2out, *d_acc_g; int32_t* d_w2map;
+        cudaMalloc(&d_w2out, (size_t)T * L * 4); cudaMalloc(&d_acc_g, (size_t)T * L * 4); cudaMalloc(&d_w2map, (size_t)T * 17 * 4);
+        cudaMemset(d_acc_g, 0, (size_t)T * L * 4);
+        const NcW2Gather gw{d_w2out, d_w2map, T, T, T};
+        nc_mxfp4_experts_gpu_grouped(d_lat, d_grp, 1, d_toks, d_wts, d_inter, d_acc_g, L, I, clamp_s, nullptr, true, &gw);
+        cudaDeviceSynchronize();
+        std::vector<float> ha((size_t)T * L), hb((size_t)T * L);
+        cudaMemcpy(ha.data(), d_acc_tc, ha.size() * 4, cudaMemcpyDeviceToHost);
+        cudaMemcpy(hb.data(), d_acc_g, hb.size() * 4, cudaMemcpyDeviceToHost);
+        for (size_t i = 0; i < ha.size(); ++i) gather_max_diff = std::max(gather_max_diff, (double)std::fabs(ha[i] - hb[i]));
+        cudaFree(d_w2out); cudaFree(d_acc_g); cudaFree(d_w2map);
+        if (gather_max_diff != 0.0) { std::printf("[FAIL] MXFP4 grouped gather stage differs from the atomic stage: max diff %g\n", gather_max_diff); return false; }
+    }
     cudaFree(d_grp_ref);
 
     std::vector<float> ref((size_t)T * L), tc((size_t)T * L);
@@ -2012,6 +2024,117 @@ static bool test_dsa_indexer_tc_parity() {
     std::printf("[%s] DSA Indexer WMMA TC (T=%d, kv=%d, K=%d): mismatch=%d | ref=%.3fms tc=%.3fms (%.2fx)\n",
                 pass ? "PASS/CHECK" : "FAIL", T, kv_len, K, mismatch, ref_ms * 0.2f, tc_ms * 0.2f, ref_ms / (tc_ms + 1e-6f));
     return pass;
+}
+
+// NC_BENCH_EXPERT=<dev>: the grouped MXFP4 expert path on prefill-shaped work - G experts with their own weights
+// (3.3 MB each, as in VRAM slots), 1..48 tokens each out of a 1024-token chunk.  Run under rocprofv3 --kernel-trace to
+// see the two stages apart.
+static void bench_expert_grouped() {
+    const int G = 200, T = 1024, L = 768, I = 4096;
+    const size_t w1p = (size_t)I * L / 2, w1s = (size_t)I * (L / 32), w2p = (size_t)L * I / 2, w2s = (size_t)L * (I / 32);
+    const size_t slot = w1p + w1s + w2p + w2s;
+    std::mt19937 rng(5);
+    std::vector<uint8_t> hw((size_t)G * slot);
+    for (size_t i = 0; i < hw.size(); i += 4) { uint32_t r = rng(); std::memcpy(&hw[i], &r, std::min<size_t>(4, hw.size() - i)); }
+    for (int g = 0; g < G; ++g) {   // scales near 2^-6
+        uint8_t* b = hw.data() + (size_t)g * slot;
+        for (size_t i = 0; i < w1s; ++i) b[w1p + i] = (uint8_t)(119 + (rng() & 3));
+        for (size_t i = 0; i < w2s; ++i) b[w1p + w1s + w2p + i] = (uint8_t)(119 + (rng() & 3));
+    }
+    std::vector<GpuExpertGroup> grp((size_t)G); std::vector<int32_t> toks; std::vector<float> wts;
+    uint8_t* dw; cudaMalloc(&dw, hw.size()); cudaMemcpy(dw, hw.data(), hw.size(), cudaMemcpyHostToDevice);
+    for (int g = 0; g < G; ++g) {
+        const int c = 1 + (int)(rng() % 48);
+        uint8_t* b = dw + (size_t)g * slot;
+        grp[(size_t)g] = GpuExpertGroup{b, b + w1p, b + w1p + w1s, b + w1p + w1s + w2p, (int32_t)toks.size(), c};
+        for (int j = 0; j < c; ++j) { toks.push_back((int32_t)(rng() % T)); wts.push_back(0.1f); }
+    }
+    const int n_tasks = (int)toks.size();
+    std::vector<uint16_t> hlat((size_t)T * L);
+    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+    for (auto& v : hlat) v = f32_to_bf16(dist(rng));
+    __nv_bfloat16 *dlat, *dinter; GpuExpertGroup* dgrp; int32_t *dtoks, *dmap; float *dwts, *dacc, *dout;
+    cudaMalloc(&dlat, hlat.size() * 2); cudaMalloc(&dinter, (size_t)n_tasks * I * 2); cudaMalloc(&dgrp, grp.size() * sizeof(GpuExpertGroup));
+    cudaMalloc(&dtoks, (size_t)n_tasks * 4); cudaMalloc(&dwts, (size_t)n_tasks * 4); cudaMalloc(&dacc, (size_t)T * L * 4);
+    cudaMalloc(&dout, (size_t)n_tasks * L * 4); cudaMalloc(&dmap, (size_t)T * 17 * 4);
+    cudaMemcpy(dlat, hlat.data(), hlat.size() * 2, cudaMemcpyHostToDevice);
+    cudaMemcpy(dgrp, grp.data(), grp.size() * sizeof(GpuExpertGroup), cudaMemcpyHostToDevice);
+    cudaMemcpy(dtoks, toks.data(), (size_t)n_tasks * 4, cudaMemcpyHostToDevice);
+    cudaMemcpy(dwts, wts.data(), (size_t)n_tasks * 4, cudaMemcpyHostToDevice);
+    cudaMemset(dacc, 0, (size_t)T * L * 4);
+    const NcW2Gather gw{dout, dmap, n_tasks, T, n_tasks};
+    for (int mode = 0; mode < 2; ++mode) {
+        const int reps = 10;
+        cudaDeviceSynchronize();
+        auto t0 = std::chrono::steady_clock::now();
+        for (int it = 0; it < reps; ++it)
+            nc_mxfp4_experts_gpu_grouped(dlat, dgrp, G, dtoks, dwts, dinter, dacc, L, I, 16.0f, nullptr, mode == 1, mode == 1 ? &gw : nullptr);
+        cudaDeviceSynchronize();
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / reps;
+        std::printf("[bench] grouped experts %s: %d groups, %d tasks: %.3f ms (%.1f TFLOP/s, weights %.0f GB/s)\n",
+                    mode ? "matrix" : "SIMT", G, n_tasks, ms, 4.0 * n_tasks * L * I / (ms * 1e9), (double)G * slot / (ms * 1e6));
+    }
+}
+
+// The sampled prefill top-k (k_dsa_sample_topk) against the scores themselves: every row must select K distinct visible
+// keys with no unselected key scoring higher than a selected one.  Case 1 also forces the fallback (mostly-zero scores).
+static bool test_dsa_indexer_sample_topk() {
+    const int T = 32, kv_len = 131072, H = 4, D = 128, K = 2048;
+    const int pos_start = kv_len - T;
+    bool ok = true;
+    for (int cs = 0; cs < 2; ++cs) {
+        std::mt19937 rng(991 + cs);
+        std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+        std::vector<uint16_t> hq((size_t)T * H * D), hw((size_t)T * H), hk((size_t)kv_len * D);
+        for (auto& v : hq) v = f32_to_bf16(dist(rng));
+        for (auto& v : hw) v = f32_to_bf16(std::abs(dist(rng)) + 0.1f);
+        for (int j = 0; j < kv_len; ++j) {
+            const bool zero = (cs == 1) && (j % 100 != 0);   // case 1: 99% of the keys score exactly 0 (ties at the cut)
+            for (int d = 0; d < D; ++d) hk[(size_t)j * D + d] = zero ? (uint16_t)0 : f32_to_bf16(dist(rng));
+        }
+        __nv_bfloat16 *dq, *dw, *dk; float* d_sc; int32_t *d_top, *d_top_ref; uint32_t* d_scr;
+        cudaMalloc(&dq, hq.size() * 2); cudaMalloc(&dw, hw.size() * 2); cudaMalloc(&dk, hk.size() * 2);
+        cudaMalloc(&d_sc, (size_t)T * kv_len * 4);
+        cudaMalloc(&d_top, (size_t)T * K * 4); cudaMalloc(&d_top_ref, (size_t)T * K * 4);
+        cudaMalloc(&d_scr, (size_t)T * 8 * K * 4);
+        cudaMemcpy(dq, hq.data(), hq.size() * 2, cudaMemcpyHostToDevice);
+        cudaMemcpy(dw, hw.data(), hw.size() * 2, cudaMemcpyHostToDevice);
+        cudaMemcpy(dk, hk.data(), hk.size() * 2, cudaMemcpyHostToDevice);
+        nc_dsa_indexer_topk(dq, dw, dk, d_sc, d_top, pos_start, T, H, D, K, nullptr, d_scr, true, T);
+        cudaDeviceSynchronize();
+        std::vector<float> sc((size_t)T * kv_len); std::vector<int32_t> top((size_t)T * K);
+        cudaMemcpy(sc.data(), d_sc, sc.size() * 4, cudaMemcpyDeviceToHost);
+        cudaMemcpy(top.data(), d_top, top.size() * 4, cudaMemcpyDeviceToHost);
+        int bad_rows = 0;
+        for (int t = 0; t < T; ++t) {
+            const int vis = pos_start + t + 1;
+            const float* row = sc.data() + (size_t)t * kv_len;
+            std::set<int32_t> sel(top.begin() + (size_t)t * K, top.begin() + (size_t)(t + 1) * K);
+            bool good = ((int)sel.size() == K);
+            float min_sel = 3.0e38f;
+            for (int32_t j : sel) { if (j < 0 || j >= vis) { good = false; break; } min_sel = std::min(min_sel, row[j]); }
+            if (good) for (int j = 0; j < vis; ++j) if (row[j] > min_sel && !sel.count(j)) { good = false; break; }
+            if (!good) bad_rows++;
+        }
+        cudaEvent_t e0, e1, e2;
+        cudaEventCreate(&e0); cudaEventCreate(&e1); cudaEventCreate(&e2);
+        cudaEventRecord(e0);
+        for (int it = 0; it < 5; ++it) nc_dsa_indexer_topk(dq, dw, dk, d_sc, d_top_ref, pos_start, T, H, D, K, nullptr, nullptr, true, 0);
+        cudaEventRecord(e1);
+        for (int it = 0; it < 5; ++it) nc_dsa_indexer_topk(dq, dw, dk, d_sc, d_top, pos_start, T, H, D, K, nullptr, d_scr, true, T);
+        cudaEventRecord(e2);
+        cudaEventSynchronize(e2);
+        float ref_ms = 0, new_ms = 0;
+        cudaEventElapsedTime(&ref_ms, e0, e1); cudaEventElapsedTime(&new_ms, e1, e2);
+        cudaEventDestroy(e0); cudaEventDestroy(e1); cudaEventDestroy(e2);
+        cudaFree(dq); cudaFree(dw); cudaFree(dk); cudaFree(d_sc); cudaFree(d_top); cudaFree(d_top_ref); cudaFree(d_scr);
+        const bool pass = (bad_rows == 0);
+        std::printf("[%s] DSA Indexer sampled top-k (%s, T=%d, kv=%d, K=%d): bad rows=%d | scores+radix=%.3fms scores+sampled=%.3fms (%.2fx)\n",
+                    pass ? "PASS/CHECK" : "FAIL", cs == 0 ? "random" : "99% ties", T, kv_len, K, bad_rows,
+                    ref_ms * 0.2f, new_ms * 0.2f, ref_ms / (new_ms + 1e-6f));
+        ok &= pass;
+    }
+    return ok;
 }
 
 static bool test_dense_bf16_prefill_cache() {
@@ -2972,6 +3095,7 @@ static void bench_gemv_formats() {
 
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    if (std::getenv("NC_BENCH_EXPERT")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_EXPERT"))); bench_expert_grouped(); return 0; }
     if (std::getenv("NC_BENCH_GEMV")) { cudaSetDevice(std::atoi(std::getenv("NC_BENCH_GEMV"))); bench_gemv_formats(); return 0; }
     bool ok = true;
     { const bool r_ = test_auto_cpu_threads(); if (!r_) std::printf("[FAIL] test_auto_cpu_threads\n"); ok &= r_; }
@@ -3004,6 +3128,7 @@ int main() {
     { const bool r_ = test_mxfp4_tc_grouped_parity(); if (!r_) std::printf("[FAIL] test_mxfp4_tc_grouped_parity\n"); ok &= r_; }
     { const bool r_ = test_mmproj_gguf(); if (!r_) std::printf("[FAIL] test_mmproj_gguf\n"); ok &= r_; }
     { const bool r_ = test_dsa_indexer_tc_parity(); if (!r_) std::printf("[FAIL] test_dsa_indexer_tc_parity\n"); ok &= r_; }
+    { const bool r_ = test_dsa_indexer_sample_topk(); if (!r_) std::printf("[FAIL] test_dsa_indexer_sample_topk\n"); ok &= r_; }
     { const bool r_ = test_dense_bf16_prefill_cache(); if (!r_) std::printf("[FAIL] test_dense_bf16_prefill_cache\n"); ok &= r_; }
     { const bool r_ = test_dsa_kv_quant_parity(); if (!r_) std::printf("[FAIL] test_dsa_kv_quant_parity\n"); ok &= r_; }
     { const bool r_ = test_mtp_spec_sampling_single_step(); if (!r_) std::printf("[FAIL] test_mtp_spec_sampling_single_step\n"); ok &= r_; }

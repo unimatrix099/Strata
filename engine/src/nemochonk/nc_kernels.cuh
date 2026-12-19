@@ -252,12 +252,13 @@ void nc_kv_cache_append(const __nv_bfloat16* k, const __nv_bfloat16* v,
 void nc_idx_k_cache_append(const __nv_bfloat16* k_idx, __nv_bfloat16* idx_k_cache,
                            int pos_start, int T, int idx_dim, cudaStream_t stream);
 
+bool nc_wmma_enabled();   // tensor-core / RDNA3 matrix-instruction BF16 kernels usable (HIP: NC_HIP_WMMA=0 turns them off)
 void nc_dsa_indexer_topk(const __nv_bfloat16* q_idx, const __nv_bfloat16* w_idx,
                          const __nv_bfloat16* idx_k_cache,
                          float* score_scratch, int32_t* topk_out,
                          int pos_start, int T, int idx_heads, int idx_dim, int topk,
                          cudaStream_t stream, uint32_t* topk_scratch = nullptr,
-                         bool use_tc = false);
+                         bool use_tc = false, int sel_rows = 0);   // sel_rows: rows topk_scratch can hold candidates for (8 * topk words each)
 
 void nc_mqa_attention(const __nv_bfloat16* q,
                       const void* k_cache, const void* v_cache,
@@ -305,6 +306,9 @@ void nc_mxfp4_w1_act_grouped(
     __nv_bfloat16* inter_out,
     int latent_dim, int inter_dim, float clamp_scale, cudaStream_t stream);
 
+// Scratch for the atomics-free second expert stage (HIP gfx11 kernels): out = cap_tasks x latent_dim floats,
+// map = T + 16 * T ints; T tokens in the chunk and n_tasks tasks in this call (every token id < T, <= 16 tasks a token).
+struct NcW2Gather { float* out = nullptr; int32_t* map = nullptr; int cap_tasks = 0; int T = 0; int n_tasks = 0; };
 void nc_mxfp4_experts_gpu_grouped(
     const __nv_bfloat16* latent_in,
     const GpuExpertGroup* d_groups, int n_groups,
@@ -313,7 +317,7 @@ void nc_mxfp4_experts_gpu_grouped(
     __nv_bfloat16* inter_scratch,
     float* latent_accum,
     int latent_dim, int inter_dim, float clamp_scale,
-    cudaStream_t stream, bool use_tc = false);
+    cudaStream_t stream, bool use_tc = false, const struct NcW2Gather* gather = nullptr);
 
 void nc_kquant_experts_gpu_batched(
     NcQuantType w1_qt, NcQuantType w2_qt,

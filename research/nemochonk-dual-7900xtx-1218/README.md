@@ -161,3 +161,68 @@ error-searching Q6_K encoder would do somewhat better.
   about 60; ReLU into the GEMV: 32). Measured value: about 2 us per removed launch, so about 0.3 ms (3%) for all.
 - Fewer bytes is the only large lever: a proper Q6_K/Q5_K encoder with a real perplexity measurement, or a
   smaller LM head for the verify pass (not exact).
+
+## Long prompts (19 Dec)
+
+Question: why do prompts slow down with length (1,600 tok/s at 5-27K, 1,208 at 125K, 954 at 244K), and why is the
+base rate below Qwen 3.8's on the same cards.
+
+### Profile
+
+`NC_PREFILL_TIMING=1` prints per 1,024-token chunk how long each stage takes (it syncs the stream at stage ends, so
+totals are about 50% above an untimed run and the second card's clocks drop; use it for attribution only).
+`rocprofv3 --kernel-trace` on a one-shot run (`harness/prof-pp.sh`, `profsum.py`) gives undistorted kernel time.
+
+- The DSA indexer scores every earlier key for every new token and then selects the top 2,048: 34 ms per chunk at
+  the start, 809 ms at 240K. This is the whole slowdown with length. About 60% scoring, 40% selection.
+- The grouped MXFP4 expert kernels were 48% of the main card's kernel time and 100% of the peer's.
+- The MTP block ran in full over every prompt token (60-110 ms per chunk) although only its K / V / indexer-key
+  cache entries are kept.
+- Three kernels that run on tensor cores on Nvidia (indexer scores, both grouped expert stages) had empty bodies
+  on HIP, so the SIMT fallbacks ran.
+
+### Changes (all on by default on a gfx11 build; each has an env switch for A/B)
+
+| Change | Switch | Effect |
+|---|---|---|
+| `nc_wmma_hip.hpp`: nvcuda::wmma BF16 fragments on `v_wmma_f32_16x16x16_bf16`, enabling the sm_80 indexer score kernel | `NC_HIP_WMMA=0` | 125K: 1,168 -> 1,211 |
+| `k_dsa_sample_topk`: cut-off from every 16th score, one pass collects ~2x topk candidates, exact select among them, full radix select as fallback | `NC_IDX_SAMPLE=0` | 125K: 1,211 -> 1,292 |
+| MTP block with no output wanted only appends its caches | `NC_MTP_KVONLY=0` | 125K: 1,292 -> 1,377 |
+| `k_mxfp4_w1/w2_g11_grouped`: one wave per 32 weight rows x up to 64 tokens, weights decoded straight into the matrix operand, whole 64-byte lines loaded into registers | `NC_G11_EXPERTS=0` | 125K: 1,377 -> 1,854 |
+| second stage writes a scratch row per task, `k_w2_gather` sums per token (no float atomics) | `NC_W2_GATHER=0` | neutral here; kept, costs 126 MB per card |
+
+The expert kernel needed two attempts. The first register-only version made stage 1 2.4x faster and left stage 2
+unchanged: this model's experts are 768 -> 4,096 -> 768, so stage 2 reads 32 weight rows exactly 2,048 bytes apart
+(and activation rows 8,192 apart) and the lanes' lines evict each other. Loading a full line per lane at once took
+stage 2 from 6.0 to 1.6 ms per 200 experts (`NC_BENCH_EXPERT=<dev> nc_unit_test`).
+
+### Result (real text, peer mode, MTP on, `--dense-q8 1`)
+
+| Prompt | Before | After |
+|---|---|---|
+| 5-27K tokens, ctx 131072 | ~1,600 tok/s | ~2,100-2,180 tok/s |
+| 125K tokens, ctx 131072 | 1,208 tok/s (103 s) | 1,903 tok/s (65 s) |
+| 125K tokens, ctx 262144 | 1,168 tok/s | 1,854 tok/s |
+| 244K tokens, ctx 262144 | 954 tok/s (255 s) | 1,649 tok/s (148 s) |
+
+Generation is unchanged (102 / 97 tok/s). A fact hidden in the middle of the text was recalled in every run.
+
+### Checks
+
+- `nc_unit_test`: all pass. New: sampled top-k against the scores themselves (random and 99%-ties rows), grouped
+  matrix kernels against SIMT (cos 1.0), gather stage against the atomic stage (identical).
+- Last-token logits, old kernels vs new, 4 prompts of 400-20K tokens (`harness/klcheck2.py`): top-1 the same on
+  4/4, mean KL 0.0047 against 0.0015 for old vs old. On the one prompt above noise, three old and three new runs
+  gave old-old 0.002-0.008, new-new 0.006-0.019, old-new 0.001-0.027: the new path is inside run-to-run variation,
+  which may itself be somewhat larger now (three runs each, not enough to say).
+- `quality.py`: 29/30, as before.
+- One 125K request hung (no answer in an hour) in an A/B run with `NC_IDX_SAMPLE=0`; the same configuration
+  completed on the next start. Not reproduced, cause unknown.
+
+### Left
+
+- After the change the main card is ~70% busy during prompts: dense GEMMs (hipBLASLt) 35% of its kernel time, the
+  top-k attention `k_mqa_attn_mqa16` 13% (its tensor-core version uses another API and is still off on HIP), experts 21%.
+- The peer card runs the same expert kernels 2.4x slower than the main card because its clocks drop on bursty load
+  (mclk 772 vs 1,249 MHz); `power_dpm_force_performance_level=high` on the host would fix that, sysfs is read-only here.
+- Prompt chunks are not pipelined across the two cards.
